@@ -235,6 +235,7 @@ class _EditBikeScreenState extends State<EditBikeScreen> {
                         Image.network(
                           _b!.photoUrl!,
                           fit: BoxFit.cover,
+                          cacheWidth: screenCacheWidth(context),
                           errorBuilder: (_, _, _) =>
                               Container(color: RColors.sheet),
                         ),

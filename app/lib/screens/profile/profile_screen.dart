@@ -156,7 +156,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (changed != null && mounted) {
       setState(() => _p = changed);
       Session.set(
-        Me(id: changed.id, username: changed.username, name: changed.name),
+        Me(
+          id: changed.id,
+          username: changed.username,
+          name: changed.name,
+          avatarUrl: changed.avatarUrl,
+          isAdmin: Session.cached?.isAdmin ?? false,
+        ),
       );
     }
   }
@@ -468,6 +474,7 @@ class _BikeCard extends StatelessWidget {
                     Image.network(
                       bike.photoUrl!,
                       fit: BoxFit.cover,
+                      cacheWidth: screenCacheWidth(context),
                       errorBuilder: (_, _, _) =>
                           Container(color: RColors.sheet),
                     )

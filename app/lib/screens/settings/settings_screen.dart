@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/ads_service.dart';
 import '../../data/auth_service.dart' as auth;
 
+import '../../data/session.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/setting_switch.dart';
 import '../../widgets/ui.dart';
@@ -18,8 +19,7 @@ class SettingsScreen extends StatefulWidget {
   /// Los tests las sustituyen.
   static Future<void> Function() deleteAccount = auth.deleteAccount;
   static Future<void> Function() signOut = auth.signOut;
-  static Future<bool> Function() adPrivacyRequired =
-      Ads.privacyOptionsRequired;
+  static Future<bool> Function() adPrivacyRequired = Ads.privacyOptionsRequired;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -39,13 +39,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _showBlocked = false;
   bool _adPrivacy = false;
 
+  /// Solo los administradores ven el panel de moderación.
+  bool _admin = Session.cached?.isAdmin ?? false;
+
   @override
   void initState() {
     super.initState();
+    Session.me().then((me) {
+      if (mounted && me.isAdmin != _admin) setState(() => _admin = me.isAdmin);
+    }, onError: (_) {});
     SettingsScreen.adPrivacyRequired().then((v) {
       if (mounted && v) setState(() => _adPrivacy = true);
     });
   }
+
   final _blocked = ['spam_motos'];
 
   static const _labels = {
@@ -232,12 +239,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-              const _Section('Administración · solo tú'),
-              SettingLink(
-                title: 'Panel de moderación',
-                trailing: '4',
-                onTap: () => push(context, const ModerationScreen()),
-              ),
+              if (_admin) ...[
+                const _Section('Administración · solo tú'),
+                SettingLink(
+                  title: 'Panel de moderación',
+                  onTap: () => push(context, const ModerationScreen()),
+                ),
+              ],
               if (_adPrivacy) ...[
                 const _Section('Privacidad'),
                 SettingLink(

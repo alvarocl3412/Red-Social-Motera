@@ -712,8 +712,8 @@ class Avatar extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              cacheWidth:
-                  (size * MediaQuery.devicePixelRatioOf(context)).round(),
+              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
               errorBuilder: (_, _, _) => SizedBox(
                 width: size,
                 height: size,
@@ -971,3 +971,9 @@ String errorText(
   Object e, [
   String fallback = 'Algo ha fallado. Inténtalo de nuevo.',
 ]) => e is ApiException ? e.message : fallback;
+
+/// Ancho en píxeles de la pantalla, para descodificar las fotos a ese tamaño
+/// (cacheWidth) y no a su tamaño original: menos memoria y menos tirones.
+int screenCacheWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+        .round();

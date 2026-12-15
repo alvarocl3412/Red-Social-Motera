@@ -426,6 +426,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       Image.network(
                         url,
                         fit: BoxFit.cover,
+                        cacheWidth: screenCacheWidth(context),
                         errorBuilder: (_, _, _) => Container(
                           color: AppColors.surface,
                           alignment: Alignment.center,
