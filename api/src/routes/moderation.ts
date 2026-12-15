@@ -64,6 +64,46 @@ app.openapi(
   },
 )
 
+// ---------- Sugerencias (cualquier usuario) ----------
+app.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/suggestions',
+    tags: ['Denuncias'],
+    summary: 'Enviar una sugerencia o avisar de un fallo',
+    description: 'Las lee el administrador en el panel de escritorio. Como mucho 5 al día por persona.',
+    security: auth,
+    request: {
+      body: body(
+        z
+          .object({
+            category: z.enum(['idea', 'bug', 'other']).default('idea'),
+            body: z.string().trim().min(3).max(2000),
+            app_version: z.string().max(30).nullish(),
+          })
+          .openapi('SuggestionBody'),
+      ),
+    },
+    responses: { 201: json(z.object({ id: Id }), 'Sugerencia enviada'), ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const b = c.req.valid('json')
+    const db = c.env.DB
+    const today = await db
+      .prepare('SELECT count(*) AS n FROM suggestions WHERE user_id = ? AND created_at > ?')
+      .bind(me.id, now() - 86400)
+      .first<{ n: number }>()
+    if ((today?.n ?? 0) >= 5) throw badRequest('TOO_MANY_SUGGESTIONS', 'Ya has enviado 5 sugerencias hoy. ¡Gracias! Prueba mañana.')
+    const id = uuidv7()
+    await db
+      .prepare('INSERT INTO suggestions (id, user_id, category, body, app_version) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, me.id, b.category, b.body, b.app_version ?? null)
+      .run()
+    return c.json({ id }, 201)
+  },
+)
+
 // ---------- Administración (solo is_admin) ----------
 const Report = z
   .object({

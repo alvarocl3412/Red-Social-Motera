@@ -92,9 +92,7 @@ class UserStats {
   /// Total acumulado día a día (para la gráfica de crecimiento).
   List<DayCount> get growth {
     var acc = usersBefore;
-    return [
-      for (final s in signups) DayCount(s.day, acc += s.count),
-    ];
+    return [for (final s in signups) DayCount(s.day, acc += s.count)];
   }
 }
 
@@ -127,8 +125,9 @@ enum UserSegment {
   final String title;
 }
 
-DateTime? _ts(Object? v) =>
-    v == null ? null : DateTime.fromMillisecondsSinceEpoch((v as num).toInt() * 1000);
+DateTime? _ts(Object? v) => v == null
+    ? null
+    : DateTime.fromMillisecondsSinceEpoch((v as num).toInt() * 1000);
 
 class AdminUser {
   AdminUser(this.j);
@@ -190,10 +189,18 @@ class UsersApi {
   UsersApi(this.app);
   final ManagedApp app;
 
-  Future<Map<String, dynamic>> _get(String path) async {
-    final key =
-        await Secrets.read(Secrets.panelKey(app.id)) ??
-        (_devKey.isEmpty ? null : _devKey);
+  Future<Map<String, dynamic>> _get(String path) => request('GET', path);
+
+  /// Llamada a la API del panel con la clave de este PC.
+  Future<Map<String, dynamic>> request(
+    String method,
+    String path, {
+    Object? body,
+  }) async {
+    // En pruebas (--dart-define=PANEL_DEV_KEY) manda la clave de desarrollo.
+    final key = _devKey.isNotEmpty
+        ? _devKey
+        : await Secrets.read(Secrets.panelKey(app.id));
     if (key == null) {
       throw const PanelApiException(
         'Falta la clave del panel. Ponla en Ajustes.',
@@ -202,12 +209,15 @@ class UsersApi {
     }
     final http.Response r;
     try {
-      r = await http
-          .get(
-            Uri.parse('${app.apiBaseUrl}$path'),
-            headers: {'Authorization': 'Bearer $key'},
-          )
-          .timeout(const Duration(seconds: 20));
+      final req = http.Request(method, Uri.parse('${app.apiBaseUrl}$path'))
+        ..headers['Authorization'] = 'Bearer $key';
+      if (body != null) {
+        req.headers['Content-Type'] = 'application/json';
+        req.body = jsonEncode(body);
+      }
+      r = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 20)),
+      );
     } catch (e) {
       throw PanelApiException('No hay conexión con la API ($e).');
     }
@@ -217,16 +227,25 @@ class UsersApi {
         needsKey: true,
       );
     }
-    if (r.statusCode == 404) {
+    Map<String, dynamic>? j;
+    try {
+      j = (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    if (r.statusCode == 404 &&
+        j?['error']?['code'] == 'NOT_FOUND' &&
+        '${j?['error']?['message']}'.contains('ruta')) {
       throw const PanelApiException(
         'La API aún no tiene el panel activado (falta desplegarla o poner '
         'ADMIN_PANEL_KEY en Cloudflare).',
       );
     }
-    if (r.statusCode != 200) {
-      throw PanelApiException('La API respondió ${r.statusCode}.');
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      final msg = j?['error']?['message'];
+      throw PanelApiException(
+        msg is String ? msg : 'La API respondió ${r.statusCode}.',
+      );
     }
-    return (jsonDecode(r.body) as Map).cast<String, dynamic>();
+    return j ?? const {};
   }
 
   Future<UserStats> users() async =>
@@ -247,14 +266,10 @@ class UsersApi {
       },
     ).query;
     final j = await _get('/admin/v1/users?$qs');
-    return UserPage(
-      (j['total'] as num).toInt(),
-      [
-        for (final u in (j['users'] as List))
-          AdminUser((u as Map).cast<String, dynamic>()),
-      ],
-      j['emails_available'] == true,
-    );
+    return UserPage((j['total'] as num).toInt(), [
+      for (final u in (j['users'] as List))
+        AdminUser((u as Map).cast<String, dynamic>()),
+    ], j['emails_available'] == true);
   }
 
   Future<ActivityStats> activity() async =>

@@ -11,6 +11,7 @@ import '../login_screen.dart';
 import '../profile/edit_profile_screen.dart';
 import 'follow_requests_screen.dart';
 import 'moderation_screen.dart';
+import 'suggestion_screen.dart';
 
 /// 5f · Ajustes (mirrors user_notification_settings).
 class SettingsScreen extends StatefulWidget {
@@ -239,6 +240,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
+              const _Section('Ayuda'),
+              SettingLink(
+                title: 'Enviar sugerencia',
+                subtitle: 'Ideas, fallos o cualquier cosa que quieras contarnos',
+                onTap: () => push(context, const SuggestionScreen()),
+              ),
               if (_admin) ...[
                 const _Section('Administración · solo tú'),
                 SettingLink(

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { AppEnv, Bindings } from '../env'
+import { uuidv7 } from '../lib/ids'
 import { googleAccessToken } from '../lib/notify'
 import { ipRateLimit } from '../middleware/security'
 
@@ -220,6 +221,235 @@ app.get('/admin/v1/users', async (c) => {
       }
     }),
   })
+})
+
+// ---------- Administrador: contenido, denuncias, suspensiones y sugerencias ----------
+
+const err = (code: string, message: string) => ({ error: { code, message } })
+const pageArgs = (c: { req: { query: (k: string) => string | undefined } }) => ({
+  q: (c.req.query('q') ?? '').trim().slice(0, 50).replace(/[%_]/g, ''),
+  limit: Math.min(Math.max(Number(c.req.query('limit')) || 50, 1), 100),
+  offset: Math.max(Number(c.req.query('offset')) || 0, 0),
+})
+
+/** Contadores para el menú: denuncias abiertas y sugerencias sin leer */
+app.get('/admin/v1/counts', async (c) => {
+  const r = await c.env.DB.prepare(
+    `SELECT (SELECT count(*) FROM reports WHERE status = 'open') AS open_reports,
+            (SELECT count(*) FROM suggestions WHERE status = 'new') AS new_suggestions`,
+  ).first<{ open_reports: number; new_suggestions: number }>()
+  return c.json(r ?? { open_reports: 0, new_suggestions: 0 })
+})
+
+/** Cómo se lista cada tipo de contenido */
+const CONTENT = {
+  routes: {
+    table: 'routes',
+    owner: 'user_id',
+    search: 't.title LIKE ?1 OR t.description LIKE ?1',
+    cols: `t.title, t.description, t.visibility, t.source, t.origin_name, t.destination_name,
+           t.distance_m, t.duration_s, t.rating_count, t.rating_sum`,
+  },
+  posts: {
+    table: 'posts',
+    owner: 'user_id',
+    search: 't.body LIKE ?1 OR t.place_name LIKE ?1',
+    cols: `t.body, t.place_name, t.like_count, t.comment_count,
+           (SELECT count(*) FROM post_photos ph WHERE ph.post_id = t.id) AS photo_count`,
+  },
+  meetups: {
+    table: 'meetups',
+    owner: 'organizer_id',
+    search: 't.title LIKE ?1 OR t.description LIKE ?1 OR t.meeting_point_name LIKE ?1',
+    cols: `t.title, t.description, t.starts_at, t.meeting_point_name, t.meeting_point_city,
+           t.meeting_point_province, t.visibility, t.status, t.going_count, t.max_attendees,
+           t.started_at, t.ended_at`,
+  },
+} as const
+const TYPE_OF: Record<string, string> = { routes: 'route', posts: 'post', meetups: 'meetup' }
+
+/** Rutas, publicaciones o quedadas, de la más nueva a la más antigua. ?q, ?hidden=1|0 */
+app.get('/admin/v1/content/:kind', async (c) => {
+  const kind = c.req.param('kind') as keyof typeof CONTENT
+  const k = CONTENT[kind]
+  if (!k) return c.json(err('BAD_KIND', 'Tipo de contenido desconocido.'), 400)
+  const { q, limit, offset } = pageArgs(c)
+  const hidden = c.req.query('hidden')
+  const where = `(?1 = '%%' OR ${k.search} OR u.username LIKE ?1 OR u.display_name LIKE ?1)
+                 AND (?2 = '' OR t.is_hidden = CAST(?2 AS INTEGER))`
+  const binds = [`%${q}%`, hidden === '1' || hidden === '0' ? hidden : '']
+  const db = c.env.DB
+  const [count, rows] = await db.batch([
+    db.prepare(`SELECT count(*) AS n FROM ${k.table} t LEFT JOIN users u ON u.id = t.${k.owner} WHERE ${where}`).bind(...binds),
+    db
+      .prepare(
+        `SELECT t.id, t.is_hidden, t.created_at, ${k.cols},
+                u.id AS author_id, u.username AS author_username, u.display_name AS author_name,
+                (SELECT count(*) FROM reports r WHERE r.target_type = ?3 AND r.target_id = t.id AND r.status = 'open') AS open_reports
+           FROM ${k.table} t LEFT JOIN users u ON u.id = t.${k.owner}
+          WHERE ${where}
+          ORDER BY t.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}`,
+      )
+      .bind(...binds, TYPE_OF[kind]),
+  ])
+  return c.json({ total: (count.results[0] as { n: number }).n, items: rows.results })
+})
+
+/** Ocultar o volver a mostrar un contenido (también comentarios, mensajes, clubes…) */
+const HIDE_TABLE: Record<string, string> = {
+  route: 'routes', routes: 'routes', post: 'posts', posts: 'posts', meetup: 'meetups', meetups: 'meetups',
+  post_comment: 'post_comments', meetup_comment: 'meetup_comments', story: 'stories', message: 'messages', club: 'clubs',
+}
+app.post('/admin/v1/content/:kind/:id/visibility', async (c) => {
+  const table = HIDE_TABLE[c.req.param('kind')]
+  if (!table) return c.json(err('BAD_KIND', 'Tipo de contenido desconocido.'), 400)
+  const b = await c.req.json<{ hidden?: boolean }>().catch(() => ({}) as { hidden?: boolean })
+  const r = await c.env.DB.prepare(`UPDATE ${table} SET is_hidden = ? WHERE id = ?`).bind(b.hidden ? 1 : 0, c.req.param('id')).run()
+  if (!r.meta.changes) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+  return c.json({ ok: true, hidden: !!b.hidden })
+})
+
+/** Texto corto y autor del contenido denunciado */
+const PREVIEW: Record<string, { sql: string }> = {
+  user: { sql: "SELECT id AS owner_id, display_name || ' (@' || username || ')' AS text, 0 AS is_hidden FROM users WHERE id = ?" },
+  post: { sql: 'SELECT user_id AS owner_id, coalesce(body, place_name, \'(solo fotos)\') AS text, is_hidden FROM posts WHERE id = ?' },
+  post_comment: { sql: 'SELECT user_id AS owner_id, body AS text, is_hidden FROM post_comments WHERE id = ?' },
+  route: { sql: 'SELECT user_id AS owner_id, title AS text, is_hidden FROM routes WHERE id = ?' },
+  meetup: { sql: 'SELECT organizer_id AS owner_id, title AS text, is_hidden FROM meetups WHERE id = ?' },
+  meetup_comment: { sql: 'SELECT user_id AS owner_id, body AS text, is_hidden FROM meetup_comments WHERE id = ?' },
+  story: { sql: "SELECT user_id AS owner_id, coalesce(place_name, '(historia)') AS text, is_hidden FROM stories WHERE id = ?" },
+  message: { sql: "SELECT sender_id AS owner_id, coalesce(body, '(imagen)') AS text, is_hidden FROM messages WHERE id = ?" },
+  club: { sql: "SELECT (SELECT user_id FROM club_members WHERE club_id = clubs.id AND role = 'president') AS owner_id, name AS text, is_hidden FROM clubs WHERE id = ?" },
+}
+
+/** Denuncias. ?status=open|dismissed|removed (por defecto, abiertas; las más nuevas primero) */
+app.get('/admin/v1/reports', async (c) => {
+  const status = c.req.query('status') ?? 'open'
+  if (!['open', 'dismissed', 'removed'].includes(status)) return c.json(err('BAD_STATUS', 'Estado desconocido.'), 400)
+  const { limit, offset } = pageArgs(c)
+  const db = c.env.DB
+  const [count, rows] = await db.batch([
+    db.prepare('SELECT count(*) AS n FROM reports WHERE status = ?').bind(status),
+    db
+      .prepare(
+        `SELECT r.id, r.target_type, r.target_id, r.reason, r.details, r.status, r.created_at, r.resolved_at,
+                u.id AS reporter_id, u.username AS reporter_username, u.display_name AS reporter_name,
+                (SELECT count(*) FROM reports r2 WHERE r2.target_type = r.target_type AND r2.target_id = r.target_id) AS reports_on_target
+           FROM reports r LEFT JOIN users u ON u.id = r.reporter_id
+          WHERE r.status = ?
+          ORDER BY r.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}`,
+      )
+      .bind(status),
+  ])
+  const items = await Promise.all(
+    (rows.results as Record<string, any>[]).map(async (r) => {
+      const p = PREVIEW[r.target_type]
+      const t = p ? await db.prepare(p.sql).bind(r.target_id).first<{ owner_id: string | null; text: string; is_hidden: number }>() : null
+      const owner = t?.owner_id
+        ? await db.prepare('SELECT id, username, display_name, ban_count, banned_until, is_admin FROM users WHERE id = ?').bind(t.owner_id).first()
+        : null
+      return { ...r, target_text: t ? String(t.text).slice(0, 300) : null, target_exists: !!t, target_hidden: !!t?.is_hidden, owner }
+    }),
+  )
+  return c.json({ total: (count.results[0] as { n: number }).n, items })
+})
+
+/** Cerrar una denuncia: dismiss (descartar) o remove (ocultar el contenido) */
+app.post('/admin/v1/reports/:id/resolve', async (c) => {
+  const b = await c.req.json<{ action?: string }>().catch(() => ({}) as { action?: string })
+  if (b.action !== 'dismiss' && b.action !== 'remove') return c.json(err('BAD_ACTION', 'Acción desconocida.'), 400)
+  const db = c.env.DB
+  const rep = await db.prepare('SELECT * FROM reports WHERE id = ?').bind(c.req.param('id')).first<Record<string, any>>()
+  if (!rep) return c.json(err('NOT_FOUND', 'Esa denuncia no existe.'), 404)
+  const status = b.action === 'remove' ? 'removed' : 'dismissed'
+  const stmts = []
+  if (b.action === 'remove' && rep.target_type !== 'user') {
+    const table = HIDE_TABLE[rep.target_type]
+    if (table) stmts.push(db.prepare(`UPDATE ${table} SET is_hidden = 1 WHERE id = ?`).bind(rep.target_id))
+  }
+  stmts.push(
+    db
+      .prepare("UPDATE reports SET status = ?, resolved_at = ? WHERE target_type = ? AND target_id = ? AND (status = 'open' OR id = ?)")
+      .bind(status, Math.floor(Date.now() / 1000), rep.target_type, rep.target_id, rep.id),
+  )
+  const res = await db.batch(stmts)
+  return c.json({ status, closed_reports: res[res.length - 1].meta.changes })
+})
+
+/**
+ * Suspender a un usuario: la 1.ª vez 15 días y la 2.ª, 30. La tercera borra la
+ * cuenta para siempre: eso solo se hace desde la app, con más avisos.
+ */
+app.post('/admin/v1/users/:id/ban', async (c) => {
+  const b = await c.req.json<{ reason?: string; report_id?: string }>().catch(() => ({}) as { reason?: string; report_id?: string })
+  const reason = (b.reason ?? '').trim().slice(0, 500)
+  if (!reason) return c.json(err('NO_REASON', 'Escribe el motivo.'), 400)
+  const db = c.env.DB
+  const u = await db.prepare('SELECT id, ban_count, is_admin FROM users WHERE id = ?').bind(c.req.param('id')).first<{ id: string; ban_count: number; is_admin: number }>()
+  if (!u) return c.json(err('NOT_FOUND', 'Ese usuario no existe.'), 404)
+  if (u.is_admin) return c.json(err('ADMIN_BAN', 'No se puede suspender a un administrador.'), 400)
+  if (u.ban_count >= 2) {
+    return c.json(err('THIRD_BAN', 'Ya tiene 2 suspensiones: la siguiente borra la cuenta. Hazlo desde la app (panel de moderación).'), 400)
+  }
+  const n = u.ban_count + 1
+  const start = Math.floor(Date.now() / 1000)
+  const end = start + (n === 1 ? 15 : 30) * 86400
+  await db.batch([
+    db
+      .prepare('INSERT INTO user_bans (id, user_id, ban_number, reason, report_id, created_by, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)')
+      .bind(uuidv7(), u.id, n, reason, b.report_id ?? null, start, end),
+    db.prepare('DELETE FROM devices WHERE user_id = ?').bind(u.id),
+  ])
+  return c.json({ ban_number: n, ends_at: end })
+})
+
+/** Quitar la última suspensión (por error) */
+app.delete('/admin/v1/users/:id/ban', async (c) => {
+  const db = c.env.DB
+  const last = await db
+    .prepare('SELECT id FROM user_bans WHERE user_id = ? ORDER BY ban_number DESC LIMIT 1')
+    .bind(c.req.param('id'))
+    .first<{ id: string }>()
+  if (!last) return c.json(err('NOT_FOUND', 'Este usuario no tiene suspensiones.'), 404)
+  await db.prepare('DELETE FROM user_bans WHERE id = ?').bind(last.id).run()
+  const u = await db.prepare('SELECT ban_count, banned_until FROM users WHERE id = ?').bind(c.req.param('id')).first()
+  return c.json(u ?? {})
+})
+
+/** Sugerencias de los usuarios. ?status=new|read|done|all */
+app.get('/admin/v1/suggestions', async (c) => {
+  const status = c.req.query('status') ?? 'all'
+  if (!['new', 'read', 'done', 'all'].includes(status)) return c.json(err('BAD_STATUS', 'Estado desconocido.'), 400)
+  const { limit, offset } = pageArgs(c)
+  const db = c.env.DB
+  const [count, rows] = await db.batch([
+    db.prepare("SELECT count(*) AS n FROM suggestions WHERE ?1 = 'all' OR status = ?1").bind(status),
+    db
+      .prepare(
+        `SELECT s.id, s.category, s.body, s.app_version, s.status, s.created_at, s.read_at,
+                u.id AS user_id, u.username, u.display_name
+           FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
+          WHERE ?1 = 'all' OR s.status = ?1
+          ORDER BY s.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}`,
+      )
+      .bind(status),
+  ])
+  return c.json({ total: (count.results[0] as { n: number }).n, items: rows.results })
+})
+
+app.post('/admin/v1/suggestions/:id/status', async (c) => {
+  const b = await c.req.json<{ status?: string }>().catch(() => ({}) as { status?: string })
+  if (!['new', 'read', 'done'].includes(b.status ?? '')) return c.json(err('BAD_STATUS', 'Estado desconocido.'), 400)
+  const r = await c.env.DB.prepare(
+    "UPDATE suggestions SET status = ?1, read_at = CASE WHEN ?1 = 'new' THEN NULL ELSE coalesce(read_at, unixepoch()) END WHERE id = ?2",
+  )
+    .bind(b.status, c.req.param('id'))
+    .run()
+  if (!r.meta.changes) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+  return c.json({ ok: true })
 })
 
 export default app

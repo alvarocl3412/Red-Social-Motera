@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../apps/app_registry.dart';
 import '../core/theme.dart';
+import '../features/admin/admin_api.dart';
+import '../features/admin/admin_pages.dart';
 import '../features/admob/revenue_page.dart';
 import '../features/app_data.dart';
 import '../features/releases/releases_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/users/user_list_page.dart';
+import '../features/users/users_api.dart';
 import '../features/users/users_page.dart';
 import 'dashboard_page.dart';
 import 'log_page.dart';
@@ -25,6 +31,17 @@ const _nav = [
   _NavItem('Ajustes', Icons.settings_outlined),
 ];
 
+/// Sección «Administrador», debajo de Ajustes.
+const _adminNav = [
+  _NavItem('Usuarios', Icons.manage_accounts_outlined),
+  _NavItem('Rutas', Icons.route_outlined),
+  _NavItem('Publicaciones', Icons.photo_library_outlined),
+  _NavItem('Quedadas', Icons.event_outlined),
+  _NavItem('Sugerencias', Icons.lightbulb_outline),
+  _NavItem('Denuncias', Icons.flag_outlined),
+];
+const _adminStart = 6; // índice de la primera página de Administrador
+
 /// Marco de una app: menú lateral (se pliega en ventanas estrechas) y página.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.app, this.initialIndex = 0});
@@ -37,10 +54,30 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   late final _data = AppData(widget.app)..start();
+  late final _admin = AdminApi(_data.users);
   late int _index = widget.initialIndex;
+  AdminCounts? _counts;
+  Timer? _countsTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshCounts();
+    _countsTimer = Timer.periodic(const Duration(minutes: 2), (_) => _refreshCounts());
+  }
+
+  Future<void> _refreshCounts() async {
+    try {
+      final c = await _admin.counts();
+      if (mounted) setState(() => _counts = c);
+    } catch (_) {
+      // Sin clave o sin conexión: no se muestran los contadores.
+    }
+  }
 
   @override
   void dispose() {
+    _countsTimer?.cancel();
     _data.dispose();
     super.dispose();
   }
@@ -60,6 +97,10 @@ class _ShellState extends State<Shell> {
                 index: _index,
                 compact: compact,
                 onTap: go,
+                badges: {
+                  _adminStart + 4: _counts?.newSuggestions ?? 0,
+                  _adminStart + 5: _counts?.openReports ?? 0,
+                },
               ),
               const VerticalDivider(width: 1),
               Expanded(
@@ -71,7 +112,18 @@ class _ShellState extends State<Shell> {
                     2 => RevenuePage(data: _data),
                     3 => ReleasesPage(app: widget.app),
                     4 => const LogPage(),
-                    _ => SettingsPage(data: _data),
+                    5 => SettingsPage(data: _data),
+                    6 => UserListPage(
+                      key: const ValueKey('admin-users'),
+                      api: _data.users,
+                      segment: UserSegment.all,
+                      embedded: true,
+                    ),
+                    7 => ContentPage(api: _admin, kind: ContentKind.routes),
+                    8 => ContentPage(api: _admin, kind: ContentKind.posts),
+                    9 => ContentPage(api: _admin, kind: ContentKind.meetups),
+                    10 => SuggestionsPage(api: _admin, onChanged: _refreshCounts),
+                    _ => ReportsPage(api: _admin, onChanged: _refreshCounts),
                   },
                 ),
               ),
@@ -89,11 +141,80 @@ class _Sidebar extends StatelessWidget {
     required this.index,
     required this.compact,
     required this.onTap,
+    this.badges = const {},
   });
   final ManagedApp app;
   final int index;
   final bool compact;
   final ValueChanged<int> onTap;
+  final Map<int, int> badges;
+
+  Widget _item(int i, _NavItem item) {
+    final selected = i == index;
+    final badge = badges[i] ?? 0;
+    final icon = Icon(
+      item.icon,
+      size: 20,
+      color: selected ? PColors.accent : PColors.textSecondary,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Tooltip(
+        message: compact ? item.label : '',
+        child: Material(
+          color: selected ? PColors.accent.withValues(alpha: .14) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: badge > 0 ? '${item.label} ($badge)' : item.label,
+            excludeSemantics: true,
+            onTap: () => onTap(i),
+            child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onTap(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                children: [
+                  if (compact && badge > 0)
+                    Badge(label: Text('$badge'), backgroundColor: PColors.red, child: icon)
+                  else
+                    icon,
+                  if (!compact) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        style: TextStyle(
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                          color: selected ? PColors.text : PColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (badge > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: PColors.red,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          badge > 99 ? '99+' : '$badge',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,45 +251,32 @@ class _Sidebar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
-          for (final (i, item) in _nav.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Tooltip(
-                message: compact ? item.label : '',
-                child: Material(
-                  color: i == index ? PColors.accent.withValues(alpha: .14) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => onTap(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      child: Row(
-                        mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-                        children: [
-                          Icon(
-                            item.icon,
-                            size: 20,
-                            color: i == index ? PColors.accent : PColors.textSecondary,
-                          ),
-                          if (!compact) ...[
-                            const SizedBox(width: 12),
-                            Text(
-                              item.label,
-                              style: TextStyle(
-                                fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                                color: i == index ? PColors.text : PColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ],
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final (i, item) in _nav.indexed) _item(i, item),
+                const SizedBox(height: 8),
+                const Divider(color: PColors.border, height: 1),
+                const SizedBox(height: 14),
+                if (!compact)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 14, bottom: 8),
+                    child: Text(
+                      'ADMINISTRADOR',
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: PColors.textMuted,
                       ),
                     ),
                   ),
-                ),
-              ),
+                for (final (i, item) in _adminNav.indexed) _item(_adminStart + i, item),
+              ],
             ),
-          const Spacer(),
+          ),
+          const SizedBox(height: 8),
           Tooltip(
             message: compact ? 'Cambiar de app' : '',
             child: TextButton.icon(
