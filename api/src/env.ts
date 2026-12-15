@@ -3,6 +3,8 @@ import type { UserRow } from './lib/types'
 export type Bindings = {
   DB: D1Database
   MEDIA: R2Bucket
+  /** Ubicación en directo de las quedadas (un Durable Object por quedada) */
+  MEETUP_LIVE: DurableObjectNamespace
   RL_IP?: RateLimit
   RL_USER?: RateLimit
   RL_WRITE?: RateLimit

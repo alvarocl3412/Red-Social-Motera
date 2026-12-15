@@ -451,6 +451,78 @@ if (process.env.ADMIN_UID) {
   await call(ADM, 'GET', `/v1/admin/users/${a.id}`)
 }
 
+// --- Ubicación en directo de una quedada (WebSocket + Durable Object) ---
+{
+  const { default: WS } = await import('ws')
+  const today = await call(A, 'POST', '/v1/meetups', {
+    title: 'Salida de hoy', starts_at: Math.floor(Date.now() / 1000) + 600,
+    meeting_point_name: 'Gasolinera', meeting_point_city: 'Collado Villalba', meeting_point_province: 'Madrid', meeting_point_lat: 40.63, meeting_point_lng: -4.01,
+  })
+  await call(B, 'PUT', `/v1/meetups/${today.id}/attendance`, { response: 'going' })
+  const livePath = (id) => `/v1/meetups/${id}/live`
+  await call(A, 'GET', livePath(today.id), null, 426) // sin WebSocket
+  await call(C, 'GET', livePath(today.id), null, [403, 404]) // no apuntada
+  await call(B, 'GET', livePath(meetup.id), null, 403) // dentro de 7 días: aún no
+  const open = (uid, id) =>
+    new Promise((resolve, reject) => {
+      const ws = new WS(BASE.replace(/^http/, 'ws') + livePath(id), { headers: { Authorization: `Bearer dev:${uid}` } })
+      const msgs = []
+      const waiters = []
+      ws.on('message', (d) => {
+        const m = JSON.parse(String(d))
+        msgs.push(m)
+        for (const w of waiters.splice(0)) w()
+      })
+      ws.next = async (type, ms = 3000) => {
+        const end = Date.now() + ms
+        for (;;) {
+          const i = msgs.findIndex((m) => m.type === type)
+          if (i >= 0) return msgs.splice(i, 1)[0]
+          if (Date.now() > end) return null
+          await new Promise((r) => { waiters.push(r); setTimeout(r, 100) })
+        }
+      }
+      ws.on('open', () => resolve(ws))
+      ws.on('unexpected-response', (_q, res) => reject(new Error('live ' + res.statusCode)))
+      ws.on('error', reject)
+    })
+  const check = (ok, msg, extra) => { if (ok) passed++; else { failed++; console.log('✗ ' + msg, extra ?? '') } }
+  try {
+    const wa = await open(A, today.id)
+    const ha = await wa.next('hello')
+    check(ha?.me === a.id && Array.isArray(ha.positions) && ha.until > 0, 'hello del directo', ha)
+    const wb = await open(B, today.id)
+    await wb.next('hello')
+    wa.send(JSON.stringify({ type: 'pos', lat: 40.631, lng: -4.012, speed: 72, heading: 90 }))
+    const pb = await wb.next('pos')
+    check(pb?.user_id === a.id && pb.lat === 40.631 && pb.speed === 72 && pb.username === `ana_${run}`, 'B ve la posición de A', pb)
+    wa.send(JSON.stringify({ type: 'pos', lat: 40.7, lng: -4.0 })) // demasiado seguido: se ignora
+    wa.send(JSON.stringify({ type: 'pos', lat: 999, lng: -4.0 })) // fuera de rango
+    check((await wb.next('pos', 800)) == null, 'posiciones seguidas o inválidas se ignoran')
+    // Si A se corta, su última posición sigue visible para quien entra
+    wa.close()
+    await new Promise((r) => setTimeout(r, 300))
+    wb.close()
+    const wb2 = await open(B, today.id)
+    const hb = await wb2.next('hello')
+    check(hb?.positions?.some((p) => p.user_id === a.id && p.lat === 40.631), 'la última posición sigue tras cortarse', hb)
+    // «Dejar de compartir» la quita para todos
+    const wa2 = await open(A, today.id)
+    await wa2.next('hello')
+    wa2.send(JSON.stringify({ type: 'stop' }))
+    const gone = await wb2.next('gone')
+    check(gone?.user_id === a.id, 'dejar de compartir avisa a los demás', gone)
+    const wb3 = await open(B, today.id)
+    const hb3 = await wb3.next('hello')
+    check(hb3 && !hb3.positions.some((p) => p.user_id === a.id), 'tras dejar de compartir ya no sale', hb3)
+    for (const w of [wa2, wb2, wb3]) w.close()
+  } catch (e) {
+    failed++
+    console.log('✗ directo:', e.message)
+  }
+  await call(A, 'DELETE', `/v1/meetups/${today.id}`, null, 204)
+}
+
 // --- Limpieza ---
 await call(A, 'DELETE', `/v1/stories/${story.id}`, null, 204)
 await call(A, 'DELETE', `/v1/meetups/${meetup.id}`, null, 204)

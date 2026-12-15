@@ -92,6 +92,8 @@ export const adminOnly = createMiddleware<AppEnv>(async (c, next) => {
 /** Cabeceras de seguridad en todas las respuestas */
 export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   await next()
+  // WebSocket aceptado (ubicación en directo): la respuesta 101 no se toca
+  if (c.res.status === 101) return
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('X-Frame-Options', 'DENY')
   c.header('Referrer-Policy', 'no-referrer')

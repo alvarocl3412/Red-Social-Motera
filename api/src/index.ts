@@ -14,6 +14,7 @@ import motoRoutes from './routes/moto-routes'
 import notifications from './routes/notifications'
 import posts from './routes/posts'
 import rides from './routes/rides'
+import live from './routes/live'
 import share from './routes/share'
 import stories from './routes/stories'
 import uploads, { registerDevMedia } from './routes/uploads'
@@ -43,6 +44,8 @@ for (const router of [account, users, garage, uploads, posts, motoRoutes, meetup
   app.route('/', router)
 }
 registerDevMedia(app)
+// Ubicación en directo (WebSocket) de las quedadas
+app.route('/', live)
 // Enlaces para compartir (fuera de /v1: sin token ni App Check)
 app.route('/', share)
 
@@ -133,3 +136,5 @@ export default {
 } satisfies ExportedHandler<Bindings>
 
 export type { AppEnv }
+// Durable Object de la ubicación en directo
+export { MeetupLive } from './live/meetup-live'

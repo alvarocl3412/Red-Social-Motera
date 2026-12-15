@@ -26,6 +26,14 @@
     { "binding": "MEDIA", "bucket_name": "rodada-media" }
   ],
 
+  // Ubicación en directo de las quedadas: un Durable Object por quedada
+  // (con SQLite, el tipo que entra en el plan gratuito). Solo guarda la última
+  // posición de cada uno mientras dura la quedada; nada va a D1.
+  "durable_objects": {
+    "bindings": [{ "name": "MEETUP_LIVE", "class_name": "MeetupLive" }]
+  },
+  "migrations": [{ "tag": "v1-meetup-live", "new_sqlite_classes": ["MeetupLive"] }],
+
   // Límites de peticiones (por ubicación de Cloudflare)
   "ratelimits": [
     { "name": "RL_IP",    "namespace_id": "4101", "simple": { "limit": 200, "period": 60 } },
