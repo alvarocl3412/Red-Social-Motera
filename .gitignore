@@ -1,0 +1,22 @@
+# Secretos y claves (nunca al repo)
+.dev.vars
+.env
+.env.*
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Dependencias, cachés y builds
+node_modules/
+.wrangler/
+.dart_tool/
+build/
+local.properties
+.gradle/
+*.log
+
+# Configuración de Firebase de la app: el repositorio es público, así que se
+# queda solo en el PC (se puede volver a descargar de la consola de Firebase)
+app/android/app/google-services.json

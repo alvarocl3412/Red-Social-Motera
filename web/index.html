@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rodada · La red social de los moteros</title>
+  <meta name="description" content="Graba tus rutas en moto, genera vueltas por carreteras de curvas, apúntate a quedadas y comparte tus rodadas. Gratis para Android.">
+  <meta name="theme-color" content="#0F1115">
+  <meta property="og:title" content="Rodada · La red social de los moteros">
+  <meta property="og:description" content="Graba tus rutas, genera vueltas en moto, apúntate a quedadas y comparte tus rodadas.">
+  <meta property="og:image" content="img/hero.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav__in">
+    <a class="logo" href="#" aria-label="Rodada, inicio">
+      <span class="logo__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#moto"/></svg></span>
+      <span class="logo__text">RODADA</span>
+    </a>
+    <nav class="nav__links" aria-label="Secciones">
+      <a href="#funciones">Funciones</a>
+      <a href="#capturas">La app</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <a class="btn btn--small" href="#descargar">Descargar</a>
+  </div>
+</header>
+
+<main>
+  <!-- Portada -->
+  <section class="hero">
+    <div class="hero__bg" aria-hidden="true"></div>
+    <div class="wrap hero__in">
+      <div class="hero__text">
+        <p class="eyebrow">Gratis para Android</p>
+        <h1>La red social<br>de los <span class="accent">moteros</span></h1>
+        <p class="lead">Graba tus rutas, genera vueltas por carreteras de curvas, apúntate a quedadas cerca de ti y comparte cada rodada con tu gente.</p>
+        <div class="hero__cta">
+          <a class="btn" href="#descargar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Descargar la app
+          </a>
+          <a class="btn btn--ghost" href="#capturas">Ver la app por dentro</a>
+        </div>
+        <ul class="hero__facts">
+          <li><strong>100 %</strong> gratis</li>
+          <li><strong>Mapas</strong> reales</li>
+          <li><strong>Sin</strong> anuncios</li>
+        </ul>
+      </div>
+      <div class="hero__phones">
+        <figure class="phone phone--back"><img src="img/historia.jpg" alt="Historia de un motero en Rodada" width="600" height="1336"></figure>
+        <figure class="phone phone--front"><img src="img/ruta-generada.jpg" alt="Ruta circular de 126 km generada desde Suances, dibujada sobre el mapa" width="600" height="1336"></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Funciones -->
+  <section id="funciones" class="section">
+    <div class="wrap">
+      <p class="eyebrow">Todo lo que necesitas para rodar</p>
+      <h2>Hecha por y para moteros</h2>
+      <div class="features">
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></span>
+          <h3>Graba tus rutas</h3>
+          <p>Pulsa el botón naranja y sal a rodar. Kilómetros, tiempo, velocidad media, altitud y el trazado exacto sobre el mapa.</p>
+        </article>
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><path d="M5 19c3-1 3-6 7-7s4-6 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="5" r="2" fill="currentColor"/></svg></span>
+          <h3>Genera rutas</h3>
+          <p>Elige 80, 150, 250 o 400 km y Rodada te propone una vuelta desde donde estés, sin autopistas ni peajes si quieres.</p>
+        </article>
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <h3>Quedadas</h3>
+          <p>Encuentra quedadas a menos de 50 km o crea la tuya. Al apuntarte se añade sola a tu calendario, con aviso el día antes.</p>
+        </article>
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 2.5"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></span>
+          <h3>Historias</h3>
+          <p>Fotos y vídeos de 24 horas con textos, pegatinas y filtros. Guárdalas en tu galería o compártelas por WhatsApp.</p>
+        </article>
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><use href="#moto"/></svg></span>
+          <h3>Una comunidad motera</h3>
+          <p>Publica tus rodadas, comenta y sigue a otros moteros. Aquí el «me gusta» es una moto.</p>
+        </article>
+        <article class="feature">
+          <span class="feature__icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+          <h3>Tus datos, tuyos</h3>
+          <p>Rutas públicas, solo para seguidores o privadas. Tú decides quién ve cada cosa, y puedes borrar tu cuenta cuando quieras.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- La app por dentro -->
+  <section id="capturas" class="section section--alt">
+    <div class="wrap">
+      <p class="eyebrow">La app por dentro</p>
+      <h2>Así es Rodada</h2>
+
+      <div class="showcase">
+        <figure class="phone"><img src="img/generador.jpg" alt="Generador de rutas: ruta circular desde tu ubicación con distancia a elegir" loading="lazy" width="600" height="1336"></figure>
+        <div class="showcase__text">
+          <span class="tag">Generador de rutas</span>
+          <h3>¿No sabes por dónde tirar?</h3>
+          <p>Dile cuántos kilómetros te apetecen y te monta una vuelta circular por carreteras reales, o una ruta de A a B con las paradas que quieras.</p>
+          <ul class="checks">
+            <li>Evita autopistas y peajes</li>
+            <li>«Otra ruta distinta» con un toque</li>
+            <li>Guárdala o ábrela en Google Maps</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="showcase showcase--flip">
+        <figure class="phone"><img src="img/grabar.jpg" alt="Pantalla de grabar ruta con el mapa, kilómetros, tiempo y altitud" loading="lazy" width="600" height="1336"></figure>
+        <div class="showcase__text">
+          <span class="tag">Grabar</span>
+          <h3>Cada kilómetro cuenta</h3>
+          <p>Graba la rodada con el móvil en el bolsillo. Al terminar se suma a tu perfil y a la moto que lleves, y puedes publicarla para que otros la hagan.</p>
+          <ul class="checks">
+            <li>Mapa en tiempo real</li>
+            <li>Paradas, viajes de varios días y garaje</li>
+            <li>Funciona con la pantalla apagada</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="showcase">
+        <figure class="phone"><img src="img/historia.jpg" alt="Historia de un motero a pantalla completa" loading="lazy" width="600" height="1336"></figure>
+        <div class="showcase__text">
+          <span class="tag">Historias</span>
+          <h3>Lo que pasa en la carretera</h3>
+          <p>Sube una foto o un vídeo del puerto que acabas de subir. Dura 24 horas, ves quién la ha visto y puedes guardarla en tu galería.</p>
+          <ul class="checks">
+            <li>Textos, pegatinas y filtros</li>
+            <li>Compartir por WhatsApp o Instagram</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="gallery" aria-label="Más pantallas de la app">
+        <figure class="phone phone--mini"><img src="img/inicio.jpg" alt="Pantalla de bienvenida de Rodada" loading="lazy" width="600" height="1336"><figcaption>Bienvenida</figcaption></figure>
+        <figure class="phone phone--mini"><img src="img/quedadas.jpg" alt="Inicio con una quedada cercana y el botón Apuntarme" loading="lazy" width="600" height="1336"><figcaption>Quedadas</figcaption></figure>
+        <figure class="phone phone--mini"><img src="img/ruta-generada.jpg" alt="Ruta generada sobre el mapa" loading="lazy" width="600" height="1336"><figcaption>Rutas</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Descargar -->
+  <section id="descargar" class="section download">
+    <div class="wrap download__in">
+      <div>
+        <p class="eyebrow">Empieza hoy</p>
+        <h2>Descarga Rodada</h2>
+        <p class="lead">Gratis, sin anuncios. Para móviles Android 8 o más nuevos.</p>
+        <div class="hero__cta">
+          <a class="btn" id="apk" href="rodada.apk" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Descargar para Android
+          </a>
+          <span class="soon">iPhone: muy pronto</span>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><strong>Descarga</strong> el archivo <code>rodada.apk</code> desde el móvil.</li>
+        <li><strong>Ábrelo.</strong> Si el móvil lo pide, permite instalar apps de este origen (Chrome o Archivos).</li>
+        <li><strong>Instala</strong> y entra con tu correo o con Google.</li>
+        <li><strong>¡A rodar!</strong> Pulsa el botón naranja para grabar tu primera ruta.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Preguntas -->
+  <section id="preguntas" class="section section--alt">
+    <div class="wrap narrow">
+      <h2>Preguntas frecuentes</h2>
+      <details>
+        <summary>¿Cuánto cuesta?</summary>
+        <p>Nada. Rodada es gratis y no tiene anuncios.</p>
+      </details>
+      <details>
+        <summary>¿Gasta mucha batería al grabar?</summary>
+        <p>Usa el GPS del móvil como cualquier navegador. Para rutas largas te recomendamos llevar el móvil cargando en la moto.</p>
+      </details>
+      <details>
+        <summary>¿Quién ve mis rutas?</summary>
+        <p>Tú eliges en cada una: pública, solo tus seguidores o privada. Tu cuenta también puede ser privada.</p>
+      </details>
+      <details>
+        <summary>¿Por qué no está en Google Play?</summary>
+        <p>Estamos en los primeros pasos. De momento se instala con el archivo de esta página; cuando llegue a las tiendas lo avisaremos aquí.</p>
+      </details>
+      <details>
+        <summary>¿Y para iPhone?</summary>
+        <p>Está en camino. Mientras tanto, la versión de Android tiene todas las funciones.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__in">
+    <a class="logo" href="#">
+      <span class="logo__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#moto"/></svg></span>
+      <span class="logo__text">RODADA</span>
+    </a>
+    <p>La red social de los moteros · Mapas © colaboradores de OpenStreetMap · <a href="privacidad.html">Política de privacidad</a></p>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="moto" viewBox="0 0 24 24"><path fill="currentColor" d="M5 11a4 4 0 1 0 .01 0Zm0 2.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6ZM19 11a4 4 0 1 0 .01 0Zm0 2.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6ZM9 7h4.2l1.6 2.4 2.2-1.2.9 1.6-2.3 1.3L17 13l-1.7 1-1.5-2.3-3.6 3.3H9.3l-.4-1.9 3.4-3.1L11.9 9H9V7Z"/></symbol>
+</svg>
+</body>
+</html>
