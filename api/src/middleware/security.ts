@@ -72,6 +72,17 @@ export const currentUser = createMiddleware<AppEnv>(async (c, next) => {
   }
   c.set('user', user)
 
+  // Última actividad, para el panel de administración. Como mucho una
+  // escritura cada 2 minutos por persona, y sin hacer esperar a la respuesta.
+  if (!user.last_active_at || nowS - user.last_active_at >= 120) {
+    const write = c.env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(nowS, user.id).run().catch(() => {})
+    try {
+      c.executionCtx.waitUntil(write)
+    } catch {
+      await write // sin contexto de ejecución (tests)
+    }
+  }
+
   if (c.env.RL_USER && c.env.RATE_LIMIT_ENABLED !== 'false') {
     const { success } = await c.env.RL_USER.limit({ key: `u:${user.id}` })
     if (!success) throw new ApiError(429, 'RATE_LIMITED', 'Demasiadas peticiones. Espera un minuto.')

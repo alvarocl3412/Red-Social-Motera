@@ -1,0 +1,54 @@
+# Envía a revisión el borrador que dejó «rodada-compilar.yml». Lo lanza el
+# panel de administración cuando pulsas «Publicar» y lo confirmas. Google
+# revisa la versión y la publica sola cuando la aprueba.
+
+name: Rodada · publicar en Google Play
+run-name: "Publicar Rodada ${{ inputs.version_name }} (${{ inputs.version_code }}) · ${{ inputs.track }} · id:${{ inputs.request_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: versionCode del borrador
+        required: true
+        type: string
+      version_name:
+        description: Número de versión (solo para el título)
+        required: false
+        type: string
+        default: ''
+      track:
+        description: Pista de Google Play
+        required: true
+        type: choice
+        options: [internal, alpha, production]
+        default: alpha
+      request_id:
+        description: Identificador del panel (no tocar)
+        required: false
+        type: string
+        default: manual
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rodada-release
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar la herramienta de Google Play
+        run: pip install --quiet google-api-python-client google-auth
+
+      - name: 8 · Publicar en Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          TRACK: ${{ inputs.track }}
+        run: python tools/play_release.py publish --track "$TRACK" --code "$VERSION_CODE"

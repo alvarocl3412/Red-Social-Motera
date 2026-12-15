@@ -1,0 +1,63 @@
+# Compila el panel de administración para Windows y crea el instalador .exe.
+# Se lanza a mano desde la pestaña Actions (o al crear una etiqueta panel-v*).
+# El instalador queda en «Releases» del repositorio, listo para descargar en
+# cada PC. No lleva ninguna clave: cada PC pide las suyas la primera vez.
+
+name: Panel · crear instalador de Windows
+run-name: "Instalador del panel ${{ inputs.version || github.ref_name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión del panel (1.0.0)
+        required: true
+        type: string
+        default: 1.0.0
+  push:
+    tags: ['panel-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.32.4
+          channel: stable
+          cache: true
+
+      - name: Compilar el panel
+        working-directory: panel-admin
+        shell: bash
+        run: |
+          v="${VERSION#panel-v}"
+          flutter pub get
+          flutter build windows --release --build-name="$v"
+
+      - name: Crear el instalador
+        shell: bash
+        run: |
+          v="${VERSION#panel-v}"
+          choco install innosetup --no-progress -y > /dev/null || true
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=$v" panel-admin/installer/panel_admin.iss
+          ls panel-admin/build/installer
+
+      - name: Publicar en Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${VERSION#panel-v}"
+          gh release create "panel-v$v" panel-admin/build/installer/*.exe \
+            --title "Panel de administración $v" \
+            --notes "Descarga **PanelAdmin-$v-setup.exe**, ábrelo y sigue los pasos. No necesita Flutter ni permisos de administrador." \
+            || gh release upload "panel-v$v" panel-admin/build/installer/*.exe --clobber

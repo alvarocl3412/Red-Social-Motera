@@ -23,6 +23,8 @@ export type Bindings = {
 
   ORS_API_KEY?: string
   FCM_SERVICE_ACCOUNT?: string
+  /** Clave del panel de administración de escritorio (wrangler secret put ADMIN_PANEL_KEY) */
+  ADMIN_PANEL_KEY?: string
 }
 
 export type Variables = {

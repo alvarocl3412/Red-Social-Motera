@@ -19,6 +19,8 @@ export type UserRow = {
   meetups_attended_count: number
   created_at: number
   updated_at: number
+  /** Último uso de la app (se guarda como mucho cada 2 minutos) */
+  last_active_at: number | null
 }
 
 export type Row = Record<string, any>

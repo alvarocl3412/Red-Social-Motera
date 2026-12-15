@@ -5,6 +5,7 @@ import { ApiError, fromDbError } from './lib/errors'
 import { newRouter } from './lib/router'
 import { adminOnly, appCheck, currentUser, firebaseAuth, ipRateLimit, securityHeaders } from './middleware/security'
 import account from './routes/account'
+import adminPanel, { snapshotUsers } from './routes/admin-panel'
 import clubs from './routes/clubs'
 import garage from './routes/garage'
 import meetups from './routes/meetups'
@@ -48,6 +49,8 @@ registerDevMedia(app)
 app.route('/', live)
 // Enlaces para compartir (fuera de /v1: sin token ni App Check)
 app.route('/', share)
+// Panel de administración de escritorio (fuera de /v1: clave propia)
+app.route('/', adminPanel)
 
 // ---------- Swagger ----------
 app.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
@@ -132,6 +135,7 @@ export default {
   fetch: (req: Request, env: Bindings, ctx: ExecutionContext) => app.fetch(req, withMedia(env), ctx),
   scheduled: async (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(dailyCleanup(withMedia(env)))
+    ctx.waitUntil(snapshotUsers(env))
   },
 } satisfies ExportedHandler<Bindings>
 
