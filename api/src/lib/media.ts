@@ -24,7 +24,19 @@ const EXT: Record<string, string> = {
 }
 
 export const UPLOAD_URL_TTL_S = 300 // 5 minutos
-export const READ_URL_TTL_S = 3600 // 1 hora
+export const READ_URL_TTL_S = 3600 // 1 hora como mínimo
+
+/**
+ * Los enlaces de lectura se firman con la hora en punto y valen 2 horas: así,
+ * durante toda esa hora la misma foto tiene siempre el mismo enlace y el móvil
+ * puede reutilizar la que ya descargó en vez de bajarla otra vez.
+ */
+const READ_URL_WINDOW_S = 3600
+
+function readUrlDatetime(nowMs = Date.now()) {
+  const start = Math.floor(nowMs / 1000 / READ_URL_WINDOW_S) * READ_URL_WINDOW_S
+  return new Date(start * 1000).toISOString().replace(/[:-]|\.\d{3}/g, '')
+}
 
 export const extFor = (contentType: string) => EXT[contentType] ?? 'bin'
 
@@ -63,13 +75,15 @@ export async function presignUpload(env: Bindings, origin: string, key: string, 
   return { url: signed.url, method: 'PUT' as const, headers: { 'Content-Type': contentType } }
 }
 
-/** Enlace firmado de lectura (1 hora). Las fotos nunca son públicas para siempre. */
+/** Enlace firmado de lectura (entre 1 y 2 horas). Las fotos nunca son públicas para siempre. */
 export async function mediaUrl(env: Bindings, origin: string, key: string | null | undefined): Promise<string | null> {
   if (!key) return null
   if (!hasS3Credentials(env)) return `${origin}/dev-media/${key}`
   const url = objectUrl(env, key)
-  url.searchParams.set('X-Amz-Expires', String(READ_URL_TTL_S))
-  const signed = await client(env).sign(new Request(url, { method: 'GET' }), { aws: { signQuery: true } })
+  url.searchParams.set('X-Amz-Expires', String(READ_URL_TTL_S + READ_URL_WINDOW_S))
+  const signed = await client(env).sign(new Request(url, { method: 'GET' }), {
+    aws: { signQuery: true, datetime: readUrlDatetime() },
+  })
   return signed.url
 }
 
@@ -82,5 +96,12 @@ export async function assertOwnMedia(env: Bindings, userId: string, key: string,
   }
   const head = await env.MEDIA.head(key)
   if (!head) throw badRequest('MEDIA_NOT_UPLOADED', 'El fichero todavía no se ha subido.', { key })
+  // El enlace de subida no limita el tamaño: se mira lo que de verdad se subió
+  const purpose = purposes.find((p) => key.startsWith(keyPrefix(userId, p)))!
+  const max = UPLOAD_PURPOSES[purpose].maxBytes
+  if (head.size > max) {
+    await env.MEDIA.delete(key)
+    throw badRequest('FILE_TOO_LARGE', `El fichero supera ${Math.round(max / 1024 / 1024)} MB.`, { key })
+  }
   return head
 }
