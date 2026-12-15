@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   instalador:
-    runs-on: windows-latest
+    runs-on: windows-2022  # Flutter 3.32 necesita Visual Studio 2022
     timeout-minutes: 40
     env:
       VERSION: ${{ inputs.version || github.ref_name }}
