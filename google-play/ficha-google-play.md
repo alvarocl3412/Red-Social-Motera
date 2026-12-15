@@ -131,9 +131,9 @@ Así, en la fila de «Ubicación aproximada» de la tabla anterior, marca tambi�
 
 ### Permisos y declaraciones especiales
 - **Servicio en primer plano de ubicación** (`FOREGROUND_SERVICE_LOCATION`): Play pide declararlo. Tipo: «Ubicación». Descripción (dos usos, los dos iniciados por el usuario):
-  > «1) Grabar la ruta en moto que el usuario inicia pulsando Iniciar, con la pantalla apagada, mostrando una notificación permanente hasta que pulsa Terminar. 2) Ubicación en directo en una quedada: el día de la quedada, el usuario apuntado pulsa «Compartir mi ubicación» y su posición se envía cada 10 segundos solo a los demás apuntados, también con la pantalla apagada, con una notificación permanente («Rodada está compartiendo tu ubicación») hasta que pulsa «Dejar de compartir» o termina la quedada.»
+  > «1) Grabar la ruta en moto que el usuario inicia pulsando Iniciar, con la pantalla apagada, mostrando una notificación permanente hasta que pulsa Terminar. 2) Ubicación en directo en una quedada: con la quedada iniciada por su organizador, el usuario apuntado pulsa «Compartir mi ubicación» y su posición se envía cada 10 segundos solo a los demás apuntados, también con la pantalla apagada, con una notificación permanente («Rodada está compartiendo tu ubicación») hasta que pulsa «Dejar de compartir» o el organizador finaliza la quedada.»
 
-  Pide un **vídeo** corto (YouTube oculto vale) grabando la pantalla. Que salgan los dos usos: Grabar → Iniciar → bloquear el móvil → se ve la notificación → Terminar; y Quedada de hoy → Ubicación en directo → Compartir mi ubicación → aviso → bloquear el móvil → notificación → Dejar de compartir.
+  Pide un **vídeo** corto (YouTube oculto vale) grabando la pantalla. Que salgan los dos usos: Grabar → Iniciar → bloquear el móvil → se ve la notificación → Terminar; y Quedada de hoy → Iniciar quedada → Ver mapa → Compartir mi ubicación → aviso → bloquear el móvil → notificación → Dejar de compartir.
 - No se usa ubicación en segundo plano (`ACCESS_BACKGROUND_LOCATION`), así que no hace falta esa declaración.
 - App financiera, de salud, gubernamental, de noticias, VPN: **No** a todo.
 
