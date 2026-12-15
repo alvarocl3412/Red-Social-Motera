@@ -51,7 +51,9 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final e in keys.entries) {
       _saved[e.key] = await Secrets.read(e.value) != null;
     }
-    _clientId.text = await Secrets.read(Secrets.googleClientId) ?? '';
+    // No borra lo que se esté escribiendo si aún no se ha guardado
+    final storedId = await Secrets.read(Secrets.googleClientId);
+    if (storedId != null) _clientId.text = storedId;
     _googleConnected = await AdmobApi.isLoggedIn();
     if (mounted) setState(() {});
   }
@@ -162,13 +164,36 @@ class _SettingsPageState extends State<SettingsPage> {
                   FilledButton(
                     onPressed: () async {
                       try {
+                        // Guarda lo escrito aunque no se haya pulsado «Guardar»
+                        final id = _clientId.text.trim();
+                        if (id.isNotEmpty &&
+                            id != await Secrets.read(Secrets.googleClientId)) {
+                          await Secrets.write(Secrets.googleClientId, id);
+                          OpLog.ok('Guardado: ID de cliente de Google');
+                        }
+                        final secret = _clientSecret.text.trim();
+                        if (secret.isNotEmpty) {
+                          await Secrets.write(Secrets.googleClientSecret, secret);
+                          _clientSecret.clear();
+                          OpLog.ok('Guardado: Secreto del cliente de Google');
+                        }
                         await AdmobApi.login();
                         widget.data.refreshAdmob();
                       } catch (e) {
                         OpLog.error('Conectar con Google', e);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('$e')),
+                          showDialog<void>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              title: const Text('No se ha podido conectar'),
+                              content: Text('$e'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c),
+                                  child: const Text('Vale'),
+                                ),
+                              ],
+                            ),
                           );
                         }
                       }
