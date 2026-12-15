@@ -53,7 +53,7 @@
       <tr><td><strong>Cuenta</strong>: correo electrónico, identificador de inicio de sesión (correo y contraseña o cuenta de Google)</td><td>Crear tu cuenta, iniciar sesión y mantenerla segura. La contraseña la gestiona Firebase Authentication; nosotros nunca la vemos.</td></tr>
       <tr><td><strong>Perfil</strong>: nombre, nombre de usuario, foto, biografía, provincia, si tu perfil es privado</td><td>Mostrar tu perfil a otros usuarios según tu configuración.</td></tr>
       <tr><td><strong>Fecha de nacimiento</strong></td><td>Comprobar que tienes 16 años o más. No se muestra a nadie.</td></tr>
-      <tr><td><strong>Ubicación precisa</strong> (GPS)</td><td>Grabar tus rutas (también con la pantalla apagada mientras grabas, con una notificación visible), mostrarte quedadas cerca de ti y generar vueltas desde donde estás. Solo se usa mientras usas esas funciones; no se recoge en segundo plano fuera de una grabación que tú inicias.</td></tr>
+      <tr><td><strong>Ubicación precisa</strong> (GPS)</td><td>Grabar tus rutas (también con la pantalla apagada mientras grabas, con una notificación visible), mostrarte quedadas cerca de ti, generar vueltas desde donde estás y, si tú lo activas, compartir tu ubicación en directo con el grupo de una quedada (ver abajo). Solo se usa mientras usas esas funciones; no se recoge en segundo plano fuera de una grabación o de un directo que tú inicias.</td></tr>
       <tr><td><strong>Contenido que publicas</strong>: rutas y trazados GPS, fotos, vídeos, historias, publicaciones, comentarios, valoraciones, quedadas, clubes y motos de tu garaje</td><td>Prestar el servicio de red social y mostrarlo a quien corresponda según tu configuración de privacidad.</td></tr>
       <tr><td><strong>Mensajes</strong> privados y de clubes</td><td>Hacerlos llegar a sus destinatarios.</td></tr>
       <tr><td><strong>Actividad social</strong>: a quién sigues, «me gusta», asistencia a quedadas, bloqueos y denuncias</td><td>Hacer funcionar la red social, moderar el contenido y proteger a los usuarios.</td></tr>
@@ -77,6 +77,7 @@
   <h2>5. Quién ve tus datos</h2>
   <ul>
     <li><strong>Otros usuarios</strong>: tu perfil público y lo que publicas, según tu configuración (perfil público o privado). Tu correo y tu fecha de nacimiento nunca se muestran.</li>
+    <li><strong>Ubicación en directo en una quedada</strong>: solo si pulsas «Compartir mi ubicación», el día de la quedada. La ven únicamente los usuarios apuntados a esa quedada (salvo los que hayas bloqueado o te hayan bloqueado), con tu nombre, tu foto y la hora de la última posición. Mientras compartes se ve una notificación fija en el móvil, y se deja de compartir al pulsar «Dejar de compartir» o, como tarde, 12 horas después de la hora de la quedada.</li>
     <li><strong>Proveedores que nos prestan el servicio</strong> (encargados del tratamiento), con contrato y garantías adecuadas:
       <ul>
         <li><strong>Google (Firebase)</strong>: inicio de sesión, App Check y notificaciones push.</li>
@@ -93,6 +94,7 @@
   <ul>
     <li>Mientras tengas la cuenta, guardamos tu perfil y tu contenido.</li>
     <li>Las historias se borran solas a las 24 horas.</li>
+    <li>La ubicación en directo de una quedada no se guarda en la base de datos ni deja historial: el servidor solo conserva tu última posición mientras dura la quedada y la borra al dejar de compartir o, como tarde, al terminar la quedada (12 horas después de su hora).</li>
     <li>Las notificaciones dentro de la app se borran a los 90 días.</li>
     <li>Los contadores de uso diario se borran a los 7 días.</li>
     <li>Si borras tu cuenta, borramos tus datos y tu contenido (ver el punto 7).</li>
