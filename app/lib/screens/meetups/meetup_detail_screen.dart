@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/demo.dart';
 import '../../data/meetups_service.dart';
 import '../../data/session.dart';
+import '../../data/share_links.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/meetup_card.dart';
 import '../../widgets/report_sheet.dart';
@@ -193,6 +194,22 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       appBar: RHeader(
         title: 'Quedada',
         actions: [
+          if (m != null && _id != null)
+            IconButton(
+              tooltip: 'Compartir',
+              onPressed: () => shareAsText(
+                context,
+                () => [
+                  '🏍️ ${m.title}',
+                  'Apúntate a esta quedada en Rodada:',
+                  meetupLink(_id!),
+                ].join('\n'),
+              ),
+              icon: const Icon(
+                Icons.share_outlined,
+                color: AppColors.textPrimary,
+              ),
+            ),
           if (m != null)
             IconButton(
               tooltip: 'Más opciones',

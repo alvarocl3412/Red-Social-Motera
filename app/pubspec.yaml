@@ -58,6 +58,9 @@ dependencies:
   timezone: ^0.9.4
   firebase_messaging: ^17.0.1
   google_mobile_ads: ^6.0.0
+  app_links: ^6.4.1
+  file_picker: ^11.0.3
+  xml: ^6.6.1
 
 dev_dependencies:
   flutter_test:

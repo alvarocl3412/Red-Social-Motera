@@ -230,7 +230,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compartir'));
     await tester.pumpAndSettle();
-    expect(sharedText, 'Vuelta por la costa');
+    // El texto de la publicación y su enlace para abrirla en Rodada.
+    expect(
+      sharedText,
+      'Vuelta por la costa\n\nhttps://rodada-api.pages.dev/p/p1',
+    );
   });
 
   testWidgets('Recover password really asks Firebase for the email', (

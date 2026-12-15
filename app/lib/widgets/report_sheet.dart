@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/media_actions.dart';
+import '../data/share_links.dart';
 import '../theme/app_theme.dart';
 import 'ui.dart';
 
@@ -284,11 +285,26 @@ Future<void> shareAsText(
   }
 }
 
-/// Texto para compartir una publicación.
-String postShareText(String author, String username, String? text) {
+/// Texto al compartir una publicación mía: su texto y su enlace.
+String? ownPostShareText(String? text, String? id) {
+  final parts = [
+    if ((text ?? '').trim().isNotEmpty) text!.trim(),
+    if (id != null) postLink(id),
+  ];
+  return parts.isEmpty ? null : parts.join('\n\n');
+}
+
+/// Texto para compartir una publicación (con su enlace, si se sabe su id).
+String postShareText(
+  String author,
+  String username,
+  String? text, {
+  String? id,
+}) {
   final t = (text ?? '').trim();
   return [
     'Mira esta publicación de $author (@$username) en Rodada 🏍️',
     if (t.isNotEmpty) '«$t»',
+    if (id != null) postLink(id),
   ].join('\n\n');
 }

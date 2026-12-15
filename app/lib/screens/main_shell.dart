@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'meetups/meetup_detail_screen.dart';
 import 'meetups/meetups_screen.dart';
+import 'posts/post_detail_screen.dart';
 import 'profile/profile_screen.dart';
 import 'record/record_screen.dart';
 import 'record/ride_summary_screen.dart';
+import 'routes/route_detail_screen.dart';
 import 'routes/routes_screen.dart';
 
 import '../data/garage_service.dart';
 import '../data/push_service.dart';
+import '../data/routes_service.dart';
+import '../data/share_links.dart';
 import '../data/ride_draft.dart';
 import '../data/ride_recorder.dart';
 import '../data/session.dart';
@@ -114,12 +119,37 @@ class _MainShellState extends State<MainShell> {
     };
     Push.start();
     _resumeRide();
+    // Enlace compartido (ruta, publicación o quedada): se abre al tener
+    // sesión, también si llegó con la app cerrada o antes del login.
+    DeepLinks.pending.addListener(_openLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openLink());
+  }
+
+  Future<void> _openLink() async {
+    if (!mounted || DeepLinks.pending.value == null) return;
+    final t = DeepLinks.take()!;
+    switch (t.kind) {
+      case ShareKind.post:
+        push(context, PostDetailScreen(postId: t.id));
+      case ShareKind.meetup:
+        push(context, MeetupDetailScreen(meetupId: t.id));
+      case ShareKind.route:
+        try {
+          final r = await RoutesApi.get(t.id);
+          if (mounted) push(context, RouteDetailScreen(route: r));
+        } catch (_) {
+          if (mounted) {
+            showSnack(context, 'No puedes ver esta ruta o ya no existe.');
+          }
+        }
+    }
   }
 
   @override
   void dispose() {
     Push.onOpen = null;
     Push.onForeground = null;
+    DeepLinks.pending.removeListener(_openLink);
     for (final s in _shown) {
       s.dispose();
     }

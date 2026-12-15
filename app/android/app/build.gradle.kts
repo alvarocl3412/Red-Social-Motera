@@ -38,6 +38,9 @@ android {
         targetSdk = 36 // Google Play exige Android 16 (API 36) a las apps nuevas desde el 31-08-2026
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Dominio de los enlaces para compartir (igual que shareBaseUrl en
+        // lib/data/share_links.dart)
+        manifestPlaceholders["shareHost"] = "rodada-api.pages.dev"
     }
 
     signingConfigs {

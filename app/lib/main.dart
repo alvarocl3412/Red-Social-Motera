@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/ads_service.dart';
+import 'data/share_links.dart';
 import 'screens/intro_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -44,6 +45,8 @@ Future<void> main() async {
     debugPrint('Firebase no se pudo iniciar: $e $st');
   }
   runApp(const RodadaApp());
+  // Enlaces de compartir (/r, /p, /m) que abren la app.
+  DeepLinks.start();
   // Consentimiento de anuncios (RGPD) y AdMob, sin esperar: la app ya se ve.
   Ads.init();
 }

@@ -7,6 +7,7 @@ import '../../data/ride_recorder.dart';
 import '../../data/rides_service.dart';
 import '../../data/routes_service.dart';
 import '../../data/session.dart';
+import '../../data/share_links.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/moto_rating.dart';
 import '../../widgets/report_sheet.dart';
@@ -49,16 +50,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     _refresh();
   }
 
-  /// Nombre, km y el enlace de Google Maps para abrirla.
+  /// Nombre, km, el enlace de Rodada y el de Google Maps para abrirla.
   Future<String> _shareText() async {
     final r = _r;
-    final link = await RoutesApi.googleMapsLink(r.id);
+    String? maps;
+    try {
+      maps = await RoutesApi.googleMapsLink(r.id);
+    } catch (_) {
+      // Sin Google Maps se comparte igual con el enlace de Rodada.
+    }
     final km = r.distanceKm == null ? null : '${r.distanceKm!.round()} km';
     final who = _mine ? 'mi ruta' : 'la ruta de ${r.author.name}';
     return [
       '🏍️ ${r.title}${km == null ? '' : ' · $km'}',
-      'Mira $who en Rodada. Ábrela en Google Maps:',
-      link,
+      'Mira $who en Rodada:',
+      routeLink(r.id),
+      if (maps != null) ...['', 'En Google Maps:', maps],
     ].join('\n');
   }
 

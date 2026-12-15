@@ -44,8 +44,7 @@ class FeedScreen extends StatefulWidget {
   State<FeedScreen> createState() => _FeedScreenState();
 }
 
-class _FeedScreenState extends State<FeedScreen>
-    with ReloadOnShow<FeedScreen> {
+class _FeedScreenState extends State<FeedScreen> with ReloadOnShow<FeedScreen> {
   final _scroll = ScrollController();
 
   /// Publicaciones del feed (y quedadas que llegasen en páginas siguientes).
@@ -151,7 +150,8 @@ class _FeedScreenState extends State<FeedScreen>
         context,
         user: '@${post.username}',
         firstName: post.author,
-        shareText: () => postShareText(post.author, post.username, post.text),
+        shareText: () =>
+            postShareText(post.author, post.username, post.text, id: post.id),
       );
       return;
     }
@@ -159,7 +159,7 @@ class _FeedScreenState extends State<FeedScreen>
       context,
       what: 'publicación',
       media: [for (final u in post.photos) MediaItem(u)],
-      shareText: post.text,
+      shareText: ownPostShareText(post.text, post.id),
       onDelete: () => _deletePost(post),
     );
   }

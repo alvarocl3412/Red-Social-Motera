@@ -169,7 +169,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         context,
         user: '@${p.username}',
         firstName: p.author,
-        shareText: () => postShareText(p.author, p.username, p.text),
+        shareText: () => postShareText(p.author, p.username, p.text, id: _id),
       );
       return;
     }
@@ -177,7 +177,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       context,
       what: 'publicación',
       media: [for (final u in p.photos) MediaItem(u)],
-      shareText: p.text,
+      shareText: ownPostShareText(p.text, _id),
       onDelete: _deletePost,
     );
   }

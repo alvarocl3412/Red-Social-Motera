@@ -52,6 +52,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Enlaces para compartir: https://<dominio>/r/… (ruta), /p/…
+                 (publicación) y /m/… (quedada) abren la app. La API sirve
+                 /.well-known/assetlinks.json para que Android lo verifique. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${shareHost}" />
+                <data android:pathPrefix="/r/" />
+                <data android:pathPrefix="/p/" />
+                <data android:pathPrefix="/m/" />
+            </intent-filter>
+            <!-- Los enlaces los lee el paquete app_links, no el Navigator -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <!-- AdMob: ID de la app Rodada en la cuenta de AdMob -->
         <meta-data
