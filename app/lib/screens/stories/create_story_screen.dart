@@ -28,7 +28,13 @@ class CreateStoryScreen extends StatefulWidget {
   /// Los tests los sustituyen (no hay cámara).
   static Future<List<CameraDescription>> Function() cameras = availableCameras;
   static Future<XFile?> Function() pickFromGallery = () =>
-      ImagePicker().pickMedia(imageQuality: 92);
+      // Las fotos llegan ya reducidas (la historia se guarda a 1080 px de
+      // ancho): así el editor no carga en memoria una foto de 50 MP.
+      ImagePicker().pickMedia(
+        maxWidth: 2160,
+        maxHeight: 2160,
+        imageQuality: 92,
+      );
 
   @override
   State<CreateStoryScreen> createState() => _CreateStoryScreenState();

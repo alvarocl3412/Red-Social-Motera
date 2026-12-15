@@ -7,6 +7,7 @@ class Me {
     required this.username,
     required this.name,
     this.avatarUrl,
+    this.isAdmin = false,
   });
 
   factory Me.fromJson(Map<String, dynamic> j) => Me(
@@ -14,6 +15,7 @@ class Me {
     username: '${j['username'] ?? ''}',
     name: '${j['display_name'] ?? j['username'] ?? ''}',
     avatarUrl: j['avatar_url'] as String?,
+    isAdmin: j['is_admin'] == true,
   );
 
   final String id;
@@ -22,6 +24,9 @@ class Me {
 
   /// Foto de perfil (URL firmada) o null.
   final String? avatarUrl;
+
+  /// Administrador de Rodada: ve el panel de moderación.
+  final bool isAdmin;
 }
 
 class Session {

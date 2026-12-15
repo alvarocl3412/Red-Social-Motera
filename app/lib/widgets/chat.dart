@@ -63,6 +63,7 @@ class ChatBubble extends StatelessWidget {
                       height: 150,
                       width: double.infinity,
                       fit: BoxFit.cover,
+                      cacheWidth: screenCacheWidth(context),
                       errorBuilder: (_, _, _) => const SizedBox(
                         height: 150,
                         child: Icon(Icons.broken_image_outlined),
