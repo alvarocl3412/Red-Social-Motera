@@ -97,7 +97,8 @@ export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
   c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   if (!c.req.path.startsWith('/docs')) {
-    c.header('Cache-Control', 'no-store')
-    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    // Las páginas de compartir (/r, /p, /m) ponen las suyas
+    if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
+    if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
   }
 })

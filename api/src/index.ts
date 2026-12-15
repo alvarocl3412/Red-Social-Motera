@@ -14,6 +14,7 @@ import motoRoutes from './routes/moto-routes'
 import notifications from './routes/notifications'
 import posts from './routes/posts'
 import rides from './routes/rides'
+import share from './routes/share'
 import stories from './routes/stories'
 import uploads, { registerDevMedia } from './routes/uploads'
 import users from './routes/users'
@@ -42,6 +43,8 @@ for (const router of [account, users, garage, uploads, posts, motoRoutes, meetup
   app.route('/', router)
 }
 registerDevMedia(app)
+// Enlaces para compartir (fuera de /v1: sin token ni App Check)
+app.route('/', share)
 
 // ---------- Swagger ----------
 app.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {

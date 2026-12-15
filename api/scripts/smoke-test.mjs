@@ -133,6 +133,26 @@ await call(D, 'POST', '/v1/auth/register', { username: `dani_${run}`, display_na
   const iA = ids.indexOf(post.id), iC = ids.indexOf(pc.id), iD = ids.indexOf(pd.id)
   if (iA < 0 || iC < 0 || iD < 0 || iD < iA || iD < iC) { failed++; console.log('✗ feed: primero las de quien sigo, luego las demás', { iA, iC, iD }) }
   if (new Set(ids).size !== ids.length) { failed++; console.log('✗ el feed de B repite publicaciones al paginar') }
+  // Enlaces para compartir: solo contenido público, sin sesión
+  const page = async (path, status, mustHave) => {
+    const res = await fetch(BASE + path)
+    const html = await res.text()
+    if (res.status === status && (!mustHave || html.includes(mustHave))) passed++
+    else { failed++; console.log(`✗ página ${path} → ${res.status} (esperado ${status}${mustHave ? ` con «${mustHave}»` : ''})`) }
+    return html
+  }
+  const shared = await page(`/p/${post.id}`, 200, 'Primera ruta')
+  if (!shared.includes('og:title') || !shared.includes('play.google.com')) { failed++; console.log('✗ página de compartir sin vista previa o sin Google Play') }
+  await page(`/p/${pc.id}`, 404, 'no está disponible') // cuenta privada
+  await page('/p/no-existe', 404)
+  await page('/r/0190a4c2-0000-7000-8000-000000000000', 404)
+  await page('/m/0190a4c2-0000-7000-8000-000000000000', 404)
+  {
+    const res = await fetch(BASE + '/.well-known/assetlinks.json')
+    const al = await res.json()
+    if (res.ok && al[0]?.target?.package_name === 'com.rodada.rodada' && al[0].target.sha256_cert_fingerprints.length > 0) passed++
+    else { failed++; console.log('✗ assetlinks.json', al) }
+  }
   await call(C, 'DELETE', `/v1/posts/${pc.id}`, null, 204)
   await call(D, 'DELETE', `/v1/posts/${pd.id}`, null, 204)
 }
@@ -179,6 +199,11 @@ if (rsMine.items.some((x) => x.id === route.id)) { failed++; console.log('✗ mi
 const ownPub = await call(A, 'POST', '/v1/routes', { title: `Costa ${run}`, origin: { lat: 43.4, lng: -3.8 }, destination: { lat: 43.45, lng: -3.9 }, visibility: 'public' })
 const rsOwn = await call(A, 'POST', '/v1/routes/search', { text: `Costa ${run}` })
 if (!rsOwn.items.some((x) => x.id === ownPub.id)) { failed++; console.log('✗ mis rutas públicas salen en Descubrir') }
+{
+  const res = await fetch(`${BASE}/r/${ownPub.id}`)
+  if (res.status === 200 && (await res.text()).includes(`Costa ${run}`)) passed++
+  else { failed++; console.log('✗ página de compartir de una ruta pública', res.status) }
+}
 await call(A, 'DELETE', `/v1/routes/${ownPub.id}`, null, 204)
 const rs2 = await call(C, 'POST', '/v1/routes/search', { text: 'Sierra' })
 if (rs2.items.some((x) => x.id === route.id)) { failed++; console.log('✗ C no sigue a A: no debe ver la ruta de seguidores') }
@@ -206,6 +231,13 @@ const meetup = await call(A, 'POST', '/v1/meetups', {
   route_id: route.id, max_attendees: 2,
 })
 if (meetup.meeting_point?.city !== 'Collado Villalba' || meetup.meeting_point?.province !== 'Madrid') { failed++; console.log('✗ municipio de la quedada', meetup.meeting_point) }
+// Páginas de compartir de rutas y quedadas
+for (const [path, status, text] of [[`/r/${route.id}`, 404, 'no está disponible'], [`/m/${meetup.id}`, 200, 'Ruta de los pantanos']]) {
+  const res = await fetch(BASE + path)
+  const html = await res.text()
+  if (res.status === status && html.includes(text)) passed++
+  else { failed++; console.log(`✗ página ${path} → ${res.status} (esperado ${status} con «${text}»)`) }
+}
 await call(A, 'POST', '/v1/meetups', { title: 'Sin municipio', starts_at: inFuture, meeting_point_name: 'X', meeting_point_lat: 40.6, meeting_point_lng: -4.0 }, 400)
 const mc = await call(B, 'POST', '/v1/meetups/search', { city: 'villalba' })
 if (!mc.items.some((m) => m.id === meetup.id)) { failed++; console.log('✗ búsqueda de quedadas por municipio') }
