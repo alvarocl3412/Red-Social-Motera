@@ -147,8 +147,8 @@ class AdmobApi {
                     },
                   },
                 ],
-                'localizationSettings': {'currencyCode': 'EUR'},
-                'timeZone': 'Europe/Madrid',
+                // Sin zona horaria ni moneda: AdMob usa las de la cuenta
+                // (solo acepta America/Los_Angeles como zona distinta).
               },
             }),
           )
@@ -183,9 +183,18 @@ class AdmobApi {
 
   static String _errMsg(String body) {
     try {
-      return '${((jsonDecode(body) as Map)['error'] as Map)['message']}';
+      var j = jsonDecode(body);
+      if (j is List && j.isNotEmpty) j = j.first; // AdMob responde con una lista
+      final e = (j as Map)['error'] as Map;
+      final parts = <String>['${e['message']}'];
+      for (final d in (e['details'] as List? ?? const [])) {
+        for (final v in ((d as Map)['fieldViolations'] as List? ?? const [])) {
+          parts.add('${(v as Map)['field']}: ${v['description']}');
+        }
+      }
+      return parts.join(' · ');
     } catch (_) {
-      return body.length > 200 ? body.substring(0, 200) : body;
+      return body.length > 300 ? body.substring(0, 300) : body;
     }
   }
 
