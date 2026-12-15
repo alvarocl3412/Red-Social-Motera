@@ -175,6 +175,25 @@ class MeetupsApi {
     return m;
   };
 
+  /// Organizador: inicia la quedada (los apuntados ya pueden compartir su
+  /// ubicación en directo y les llega un aviso).
+  static Future<DemoMeetup> Function(String id) start = (id) async {
+    final m = meetupFromJson(
+      await ApiClient.instance.post('/v1/meetups/$id/start', const {}),
+    );
+    contentChanged.value++;
+    return m;
+  };
+
+  /// Organizador: finaliza la quedada (todos dejan de compartir).
+  static Future<DemoMeetup> Function(String id) finish = (id) async {
+    final m = meetupFromJson(
+      await ApiClient.instance.post('/v1/meetups/$id/finish', const {}),
+    );
+    contentChanged.value++;
+    return m;
+  };
+
   /// Cancela mi quedada (avisa a los apuntados).
   static Future<void> Function(String id) cancel = (id) async {
     await ApiClient.instance.delete('/v1/meetups/$id');

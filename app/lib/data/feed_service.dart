@@ -144,6 +144,7 @@ DemoMeetup meetupFromJson(Map<String, dynamic> j) {
     isPublic: j['visibility'] != 'followers',
     clubId: j['club_id'] as String?,
     routeId: j['route_id'] as String?,
+    liveState: '${j['live_state'] ?? 'not_started'}',
   );
 }
 

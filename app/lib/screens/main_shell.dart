@@ -99,10 +99,17 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     // Al tocar una notificación push se abre la lista de avisos, que ya
     // sabe llevarte a la publicación, quedada o perfil de cada uno.
-    Push.onOpen = (_) {
-      if (mounted) push(context, const NotificationsScreen());
+    Push.onOpen = (data) {
+      if (!mounted) return;
+      // «Ha iniciado la quedada»: directo a la quedada para compartir.
+      if (data['type'] == 'meetup_started' &&
+          '${data['target_id'] ?? ''}' != '') {
+        push(context, MeetupDetailScreen(meetupId: '${data['target_id']}'));
+        return;
+      }
+      push(context, const NotificationsScreen());
     };
-    Push.onForeground = (body, _) {
+    Push.onForeground = (body, data) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -112,7 +119,7 @@ class _MainShellState extends State<MainShell> {
             action: SnackBarAction(
               label: 'Ver',
               textColor: AppColors.accent,
-              onPressed: () => push(context, const NotificationsScreen()),
+              onPressed: () => Push.onOpen?.call(data),
             ),
           ),
         );

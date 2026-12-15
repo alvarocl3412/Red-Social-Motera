@@ -124,7 +124,7 @@ Future<LiveSocket> _connect(String meetupId) async {
     final code = int.tryParse(m?.group(1) ?? '');
     if (code == 403 || code == 404) {
       throw const LiveRefused(
-        'La ubicación en directo solo está disponible para los apuntados, el día de la quedada.',
+        'La quedada no está en curso: la ubicación en directo se abre cuando el organizador la inicia.',
       );
     }
     rethrow;

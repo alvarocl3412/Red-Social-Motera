@@ -64,7 +64,12 @@ Map<String, dynamic> _hello({
   'positions': positions,
 };
 
-DemoMeetup _meetup({String? response, DateTime? startsAt}) => DemoMeetup(
+DemoMeetup _meetup({
+  String? response,
+  DateTime? startsAt,
+  String organizer = 'otro',
+  String live = 'not_started',
+}) => DemoMeetup(
   id: 'm1',
   title: 'Ruta por la costa',
   day: 12,
@@ -75,8 +80,9 @@ DemoMeetup _meetup({String? response, DateTime? startsAt}) => DemoMeetup(
   km: 0,
   going: 3,
   organizer: 'Ana',
-  organizerId: 'otro',
+  organizerId: organizer,
   myResponse: response,
+  liveState: live,
   startsAt: startsAt ?? DateTime.now().add(const Duration(minutes: 30)),
   lat: 43.46,
   lng: -3.8,
@@ -181,41 +187,79 @@ void main() {
     live.close();
   });
 
-  testWidgets(
-    'El detalle enseña el directo solo a los apuntados el día de la quedada',
-    (tester) async {
-      tester.view
-        ..physicalSize = const Size(390 * 3, 1400 * 3)
-        ..devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      Future<void> pump(DemoMeetup m) async {
-        MeetupsApi.get = (id) async => m;
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.dark(useGoogleFonts: false),
-            home: MeetupDetailScreen(
-              key: UniqueKey(),
-              meetupId: 'm1',
-              initial: m,
-            ),
+  testWidgets('Detalle: el organizador inicia y finaliza; los demás esperan', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390 * 3, 1400 * 3)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Future<void> pump(DemoMeetup m) async {
+      MeetupsApi.get = (id) async => m;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(useGoogleFonts: false),
+          home: MeetupDetailScreen(
+            key: UniqueKey(),
+            meetupId: 'm1',
+            initial: m,
           ),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      await pump(_meetup());
-      expect(find.text('Ubicación en directo'), findsNothing);
-      await pump(
-        _meetup(
-          response: 'going',
-          startsAt: DateTime.now().add(const Duration(days: 3)),
         ),
       );
-      expect(find.text('Ubicación en directo'), findsNothing);
-      await pump(_meetup(response: 'going'));
-      expect(find.text('Ubicación en directo'), findsOneWidget);
-    },
-  );
+      await tester.pumpAndSettle();
+    }
+
+    // No apuntado, o dentro de 3 días: nada.
+    await pump(_meetup());
+    expect(find.textContaining('Ubicación en directo'), findsNothing);
+    await pump(
+      _meetup(
+        response: 'going',
+        startsAt: DateTime.now().add(const Duration(days: 3)),
+      ),
+    );
+    expect(find.textContaining('Ubicación en directo'), findsNothing);
+
+    // Apuntado, el día, sin iniciar: espera al organizador.
+    await pump(_meetup(response: 'going'));
+    expect(
+      find.text('Disponible cuando el organizador inicie la quedada'),
+      findsOneWidget,
+    );
+    expect(find.text('Iniciar quedada'), findsNothing);
+
+    // En curso: ya puede ver el mapa.
+    await pump(_meetup(response: 'going', live: 'in_progress'));
+    expect(find.text('Quedada en curso'), findsOneWidget);
+    expect(find.text('Ver mapa ›'), findsOneWidget);
+    expect(find.text('Finalizar quedada'), findsNothing);
+
+    // Organizador: inicia…
+    String? started;
+    MeetupsApi.start = (id) async {
+      started = id;
+      return _meetup(response: 'going', organizer: 'me', live: 'in_progress');
+    };
+    await pump(_meetup(response: 'going', organizer: 'me'));
+    await tester.tap(find.text('Iniciar quedada').last);
+    await tester.pumpAndSettle();
+    expect(started, 'm1');
+    expect(find.text('Quedada en curso'), findsOneWidget);
+
+    // …y finaliza (con confirmación).
+    String? finished;
+    MeetupsApi.finish = (id) async {
+      finished = id;
+      return _meetup(response: 'going', organizer: 'me', live: 'finished');
+    };
+    await tester.tap(find.text('Finalizar quedada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    expect(finished, 'm1');
+    expect(find.text('Quedada terminada'), findsOneWidget);
+    expect(find.text('Volver a iniciar'), findsOneWidget);
+  });
 
   testWidgets('Mapa en directo: ver al grupo y compartir tras avisar', (
     tester,

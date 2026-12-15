@@ -131,6 +131,7 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       isPublic: m.isPublic,
       clubId: m.clubId,
       routeId: m.routeId,
+      liveState: m.liveState,
     );
   }
 
@@ -182,6 +183,48 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       await _load();
     } catch (e) {
       if (mounted) showSnack(context, errorText(e));
+    }
+  }
+
+  bool _liveBusy = false;
+
+  /// Organizador: «Iniciar quedada». Los apuntados ya pueden compartir.
+  Future<void> _startLive() async {
+    setState(() => _liveBusy = true);
+    try {
+      final m = await MeetupsApi.start(_id!);
+      if (!mounted) return;
+      setState(() => _m = _keepDistance(m));
+      showSnack(context, 'Quedada iniciada. Hemos avisado a los apuntados.');
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
+    } finally {
+      if (mounted) setState(() => _liveBusy = false);
+    }
+  }
+
+  /// Organizador: «Finalizar quedada». Todos dejan de compartir.
+  Future<void> _finishLive() async {
+    final ok = await confirmAction(
+      context,
+      title: 'Finalizar quedada',
+      message:
+          'Todos dejarán de compartir su ubicación y se cerrará el mapa en directo.',
+      confirm: 'Finalizar',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _liveBusy = true);
+    try {
+      final m = await MeetupsApi.finish(_id!);
+      final a = LiveMeetup.active.value;
+      if (a != null && a.meetupId == _id) a.close();
+      if (!mounted) return;
+      setState(() => _m = _keepDistance(m));
+      showSnack(context, 'Quedada finalizada.');
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
+    } finally {
+      if (mounted) setState(() => _liveBusy = false);
     }
   }
 
@@ -310,10 +353,17 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
                         onTap: _directions,
                       ),
                       if (!m.cancelled &&
-                          (m.myResponse == 'going' ||
+                          (_mine ||
+                              m.myResponse == 'going' ||
                               m.myResponse == 'maybe') &&
-                          liveWindowOpen(m.startsAt))
-                        _LiveCard(meetup: m),
+                          (m.inProgress || liveWindowOpen(m.startsAt)))
+                        _LiveCard(
+                          meetup: m,
+                          organizer: _mine,
+                          busy: _liveBusy,
+                          onStart: _startLive,
+                          onFinish: _finishLive,
+                        ),
                       if (m.hasRoute)
                         const _InfoRow(
                           icon: Icons.route_outlined,
@@ -453,11 +503,32 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
   }
 }
 
-/// «Ubicación en directo»: abre el mapa del grupo (solo el día de la quedada
-/// y para los apuntados).
+/// Quedada en curso: el organizador la inicia y la finaliza; mientras está
+/// en curso, los apuntados ven el mapa y pueden compartir su ubicación.
 class _LiveCard extends StatelessWidget {
-  const _LiveCard({required this.meetup});
+  const _LiveCard({
+    required this.meetup,
+    required this.organizer,
+    required this.busy,
+    required this.onStart,
+    required this.onFinish,
+  });
   final DemoMeetup meetup;
+  final bool organizer;
+  final bool busy;
+  final VoidCallback onStart;
+  final VoidCallback onFinish;
+
+  void _openMap(BuildContext context) => push(
+    context,
+    LiveMapScreen(
+      meetupId: meetup.id,
+      title: meetup.title,
+      meetingPoint: meetup.lat == null || meetup.lng == null
+          ? null
+          : ll.LatLng(meetup.lat!, meetup.lng!),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -465,62 +536,93 @@ class _LiveCard extends StatelessWidget {
       valueListenable: LiveMeetup.active,
       builder: (context, active, _) {
         final sharing = active?.meetupId == meetup.id && active!.sharing;
+        final live = meetup.inProgress;
+        final String title;
+        final String text;
+        if (live) {
+          title = 'Quedada en curso';
+          text = sharing
+              ? 'Estás compartiendo tu ubicación con el grupo'
+              : 'Mira en el mapa dónde va cada uno y comparte tu ubicación';
+        } else if (meetup.finished) {
+          title = 'Quedada terminada';
+          text = organizer
+              ? 'Si la finalizaste por error, puedes volver a iniciarla.'
+              : 'Ya no se comparte la ubicación.';
+        } else {
+          title = organizer ? 'Iniciar quedada' : 'Ubicación en directo';
+          text = organizer
+              ? 'Cuando salgáis, iníciala: los apuntados podrán compartir su ubicación en directo y les llegará un aviso.'
+              : 'Disponible cuando el organizador inicie la quedada';
+        }
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: RCard(
-            onTap: () => push(
-              context,
-              LiveMapScreen(
-                meetupId: meetup.id,
-                title: meetup.title,
-                meetingPoint: meetup.lat == null || meetup.lng == null
-                    ? null
-                    : ll.LatLng(meetup.lat!, meetup.lng!),
-              ),
-            ),
-            child: Row(
+            onTap: live ? () => _openMap(context) : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.sensors,
-                  color: sharing ? AppColors.accent : AppColors.textPrimary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                Row(
+                  children: [
+                    Icon(
+                      live ? Icons.sensors : Icons.sensors_off,
+                      color: live ? AppColors.accent : AppColors.textMuted,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: bodyStyle(
+                              context,
+                              14.5,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            text,
+                            style: bodyStyle(
+                              context,
+                              12.5,
+                              color: sharing
+                                  ? AppColors.accent
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (live)
                       Text(
-                        'Ubicación en directo',
+                        'Ver mapa ›',
                         style: bodyStyle(
                           context,
-                          14.5,
+                          13,
+                          color: AppColors.accent,
                           weight: FontWeight.w600,
                         ),
                       ),
-                      Text(
-                        sharing
-                            ? 'Estás compartiendo tu ubicación con el grupo'
-                            : 'Mira en el mapa dónde va cada uno del grupo',
-                        style: bodyStyle(
-                          context,
-                          12.5,
-                          color: sharing
-                              ? AppColors.accent
-                              : AppColors.textSecondary,
+                  ],
+                ),
+                if (organizer) ...[
+                  const SizedBox(height: 12),
+                  live
+                      ? SecondaryButton(
+                          label: 'Finalizar quedada',
+                          icon: Icons.flag_outlined,
+                          onPressed: busy ? null : onFinish,
+                        )
+                      : PrimaryButton(
+                          label: meetup.finished
+                              ? 'Volver a iniciar'
+                              : 'Iniciar quedada',
+                          icon: Icons.play_arrow_rounded,
+                          loading: busy,
+                          onPressed: onStart,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  'Ver mapa ›',
-                  style: bodyStyle(
-                    context,
-                    13,
-                    color: AppColors.accent,
-                    weight: FontWeight.w600,
-                  ),
-                ),
+                ],
               ],
             ),
           ),

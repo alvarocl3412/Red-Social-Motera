@@ -27,7 +27,13 @@ class DemoMeetup {
     this.isPublic = true,
     this.clubId,
     this.routeId,
+    this.liveState = 'not_started',
   });
+
+  /// not_started | in_progress (el organizador la ha iniciado) | finished.
+  final String liveState;
+  bool get inProgress => liveState == 'in_progress' && !cancelled;
+  bool get finished => liveState == 'finished';
 
   final String? description;
   final DateTime? startsAt;

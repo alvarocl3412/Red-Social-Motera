@@ -277,9 +277,31 @@ class _MeetupCardState extends State<MeetupCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.showBadge || m.organizer != null) ...[
+          if (widget.showBadge || m.organizer != null || m.inProgress) ...[
             Row(
               children: [
+                if (m.inProgress) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3CCB7F),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'EN CURSO',
+                      style: bodyStyle(
+                        context,
+                        11,
+                        color: AppColors.background,
+                        weight: FontWeight.w700,
+                      ).copyWith(letterSpacing: .7),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (widget.showBadge) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
