@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' as ll;
 
 import '../../data/demo.dart';
+import '../../data/live_location.dart';
 import '../../data/meetups_service.dart';
 import '../../data/session.dart';
 import '../../data/share_links.dart';
@@ -9,6 +11,7 @@ import '../../widgets/meetup_card.dart';
 import '../../widgets/report_sheet.dart';
 import '../../widgets/ui.dart';
 import 'attendees_screen.dart';
+import 'live_map_screen.dart';
 
 const _weekdaysLong = [
   'Lunes',
@@ -306,6 +309,11 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
                         action: 'Cómo llegar ›',
                         onTap: _directions,
                       ),
+                      if (!m.cancelled &&
+                          (m.myResponse == 'going' ||
+                              m.myResponse == 'maybe') &&
+                          liveWindowOpen(m.startsAt))
+                        _LiveCard(meetup: m),
                       if (m.hasRoute)
                         const _InfoRow(
                           icon: Icons.route_outlined,
@@ -441,6 +449,83 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «Ubicación en directo»: abre el mapa del grupo (solo el día de la quedada
+/// y para los apuntados).
+class _LiveCard extends StatelessWidget {
+  const _LiveCard({required this.meetup});
+  final DemoMeetup meetup;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<LiveMeetup?>(
+      valueListenable: LiveMeetup.active,
+      builder: (context, active, _) {
+        final sharing = active?.meetupId == meetup.id && active!.sharing;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: RCard(
+            onTap: () => push(
+              context,
+              LiveMapScreen(
+                meetupId: meetup.id,
+                title: meetup.title,
+                meetingPoint: meetup.lat == null || meetup.lng == null
+                    ? null
+                    : ll.LatLng(meetup.lat!, meetup.lng!),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.sensors,
+                  color: sharing ? AppColors.accent : AppColors.textPrimary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ubicación en directo',
+                        style: bodyStyle(
+                          context,
+                          14.5,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        sharing
+                            ? 'Estás compartiendo tu ubicación con el grupo'
+                            : 'Mira en el mapa dónde va cada uno del grupo',
+                        style: bodyStyle(
+                          context,
+                          12.5,
+                          color: sharing
+                              ? AppColors.accent
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Ver mapa ›',
+                  style: bodyStyle(
+                    context,
+                    13,
+                    color: AppColors.accent,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

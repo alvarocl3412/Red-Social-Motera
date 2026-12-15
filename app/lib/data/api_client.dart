@@ -49,6 +49,10 @@ class ApiClient {
     return headers;
   }
 
+  /// Cabeceras de sesión (token y App Check), para conexiones que no pasan por
+  /// [get]/[post] (el WebSocket de la ubicación en directo).
+  Future<Map<String, String>> authHeaders() => _headers();
+
   /// GET que devuelve el JSON de la respuesta o lanza [ApiException].
   Future<Map<String, dynamic>> get(String path) => _send('GET', path);
 
