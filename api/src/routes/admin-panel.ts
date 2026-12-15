@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { AppEnv, Bindings } from '../env'
+import { googleAccessToken } from '../lib/notify'
 import { ipRateLimit } from '../middleware/security'
 
 /**
@@ -97,6 +98,128 @@ app.get('/admin/v1/stats/activity', async (c) => {
   const res = await db.batch([count('posts'), count('rides'), count('routes'), count('meetups'), count('stories'), count('messages')])
   const names = ['posts', 'rides', 'routes', 'meetups', 'stories', 'messages']
   return c.json(Object.fromEntries(names.map((n, i) => [n, res[i].results[0]])))
+})
+
+/** Inicio de hoy, de la semana (lunes) y del mes, en UTC */
+function periods(now: number) {
+  const today = Math.floor(now / 86400) * 86400
+  const weekStart = today - ((new Date(today * 1000).getUTCDay() + 6) % 7) * 86400
+  const d = new Date(today * 1000)
+  const monthStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000
+  return { today, weekStart, monthStart }
+}
+
+type FirebaseInfo = { email?: string; verified?: boolean; provider?: string; lastLogin?: number; disabled?: boolean }
+
+/** Correo y forma de entrar de cada cuenta, leídos de Firebase Authentication */
+async function firebaseInfo(env: Bindings, uids: string[]): Promise<Map<string, FirebaseInfo> | null> {
+  if (!env.FCM_SERVICE_ACCOUNT || uids.length === 0) return null
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT) as { client_email: string; private_key: string; project_id?: string }
+  const project = sa.project_id ?? env.FIREBASE_PROJECT_ID
+  try {
+    const token = await googleAccessToken(sa, 'https://www.googleapis.com/auth/cloud-platform')
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:lookup`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: uids }),
+    })
+    if (!res.ok) {
+      console.error('firebase_lookup', res.status, (await res.text()).slice(0, 300))
+      return null
+    }
+    const data = (await res.json()) as {
+      users?: {
+        localId: string
+        email?: string
+        emailVerified?: boolean
+        disabled?: boolean
+        lastLoginAt?: string
+        providerUserInfo?: { providerId: string }[]
+      }[]
+    }
+    const out = new Map<string, FirebaseInfo>()
+    for (const u of data.users ?? []) {
+      out.set(u.localId, {
+        email: u.email,
+        verified: u.emailVerified,
+        provider: u.providerUserInfo?.[0]?.providerId,
+        lastLogin: u.lastLoginAt ? Math.floor(Number(u.lastLoginAt) / 1000) : undefined,
+        disabled: u.disabled,
+      })
+    }
+    return out
+  } catch (e) {
+    console.error('firebase_lookup', e)
+    return null
+  }
+}
+
+const SEGMENTS: Record<string, string> = {
+  all: '?1 > 0 AND ?2 > 0 AND ?3 > 0 AND ?4 > 0',
+  active: `u.last_active_at >= ?1 - ${ACTIVE_S}`,
+  active_24h: 'u.last_active_at >= ?1 - 86400',
+  online: `u.last_active_at >= ?1 - ${ONLINE_S}`,
+  today: 'u.created_at >= ?2',
+  week: 'u.created_at >= ?3',
+  month: 'u.created_at >= ?4',
+}
+
+/**
+ * Lista de usuarios de un grupo (los de cada tarjeta del panel), con su
+ * correo. ?segment=all|active|active_24h|online|today|week|month, ?q= busca
+ * por nombre o usuario, ?limit (máx. 100) y ?offset para paginar.
+ */
+app.get('/admin/v1/users', async (c) => {
+  const db = c.env.DB
+  const segment = c.req.query('segment') ?? 'all'
+  const where = SEGMENTS[segment]
+  if (!where) return c.json({ error: { code: 'BAD_SEGMENT', message: 'Grupo de usuarios desconocido.' } }, 400)
+  const q = (c.req.query('q') ?? '').trim().slice(0, 50)
+  const limit = Math.min(Math.max(Number(c.req.query('limit')) || 50, 1), 100)
+  const offset = Math.max(Number(c.req.query('offset')) || 0, 0)
+  const now = Math.floor(Date.now() / 1000)
+  const p = periods(now)
+  // Siempre se pasan los 5 parámetros (D1 no admite parámetros sin usar)
+  const search = `AND (?5 = '%%' OR u.username LIKE ?5 OR u.display_name LIKE ?5)`
+  const binds = [now, p.today, p.weekStart, p.monthStart, `%${q.replace(/[%_]/g, '')}%`]
+  const order = segment === 'today' || segment === 'week' || segment === 'month' ? 'u.created_at DESC' : 'u.last_active_at DESC NULLS LAST, u.created_at DESC'
+
+  const [count, rows] = await db.batch([
+    db.prepare(`SELECT COUNT(*) AS n FROM users u WHERE ${where} ${search}`).bind(...binds),
+    db
+      .prepare(
+        `SELECT u.id, u.firebase_uid, u.username, u.display_name, u.bio, u.is_private, u.is_admin,
+                u.ban_count, u.banned_until, u.birth_date, u.followers_count, u.following_count,
+                u.posts_count, u.total_distance_m, u.meetups_attended_count, u.created_at,
+                u.last_active_at, pr.name AS province,
+                (SELECT COUNT(*) FROM rides r WHERE r.user_id = u.id) AS rides_count
+           FROM users u LEFT JOIN provinces pr ON pr.id = u.province_id
+          WHERE ${where} ${search}
+          ORDER BY ${order}
+          LIMIT ${limit} OFFSET ${offset}`,
+      )
+      .bind(...binds),
+  ])
+  const list = rows.results as (Record<string, unknown> & { firebase_uid: string })[]
+  const fb = await firebaseInfo(c.env, list.map((r) => r.firebase_uid))
+  return c.json({
+    segment,
+    total: (count.results[0] as { n: number }).n,
+    limit,
+    offset,
+    emails_available: fb !== null,
+    users: list.map(({ firebase_uid, ...r }) => {
+      const f = fb?.get(firebase_uid)
+      return {
+        ...r,
+        email: f?.email ?? null,
+        email_verified: f?.verified ?? null,
+        sign_in: f?.provider ?? null,
+        last_login_at: f?.lastLogin ?? null,
+        disabled: f?.disabled ?? false,
+      }
+    }),
+  })
 })
 
 export default app

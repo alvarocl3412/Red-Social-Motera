@@ -112,13 +112,18 @@ async function sendPush(env: Bindings, n: NewNotification) {
   }
 }
 
-let cachedToken: { token: string; exp: number } | null = null
+const cachedTokens = new Map<string, { token: string; exp: number }>()
 
-async function googleAccessToken(sa: { client_email: string; private_key: string }) {
+/** Token de acceso de Google con la cuenta de servicio de Firebase */
+export async function googleAccessToken(
+  sa: { client_email: string; private_key: string },
+  scope = 'https://www.googleapis.com/auth/firebase.messaging',
+) {
   const nowS = Math.floor(Date.now() / 1000)
-  if (cachedToken && cachedToken.exp > nowS + 60) return cachedToken.token
+  const cached = cachedTokens.get(scope)
+  if (cached && cached.exp > nowS + 60) return cached.token
   const key = await importPKCS8(sa.private_key, 'RS256')
-  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/firebase.messaging' })
+  const assertion = await new SignJWT({ scope })
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
     .setIssuer(sa.client_email)
     .setAudience('https://oauth2.googleapis.com/token')
@@ -132,6 +137,6 @@ async function googleAccessToken(sa: { client_email: string; private_key: string
   })
   if (!res.ok) throw new Error(`google_token_${res.status}`)
   const data = (await res.json()) as { access_token: string; expires_in: number }
-  cachedToken = { token: data.access_token, exp: nowS + data.expires_in }
+  cachedTokens.set(scope, { token: data.access_token, exp: nowS + data.expires_in })
   return data.access_token
 }

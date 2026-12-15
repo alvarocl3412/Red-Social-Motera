@@ -31,8 +31,11 @@ class StatCard extends StatelessWidget {
     this.note,
     this.live = false,
     this.tooltip,
+    this.onTap,
   });
 
+  /// Si se da, la tarjeta se puede pulsar (por ejemplo, para ver la lista).
+  final VoidCallback? onTap;
   final String label;
   final String value;
   final IconData icon;
@@ -62,6 +65,10 @@ class StatCard extends StatelessWidget {
               ),
               const Spacer(),
               if (live) const LiveDot(),
+              if (onTap != null) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: PColors.textMuted, size: 20),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -91,7 +98,18 @@ class StatCard extends StatelessWidget {
         ],
       ),
     );
-    return tooltip == null ? card : Tooltip(message: tooltip!, child: card);
+    final Widget body = onTap == null
+        ? card
+        : Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              hoverColor: Colors.white.withValues(alpha: .03),
+              onTap: onTap,
+              child: card,
+            ),
+          );
+    return tooltip == null ? body : Tooltip(message: tooltip!, child: body);
   }
 }
 

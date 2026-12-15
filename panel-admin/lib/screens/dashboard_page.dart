@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../features/admob/revenue_page.dart';
 import '../features/app_data.dart';
 import '../features/users/users_api.dart';
+import '../features/users/user_list_page.dart';
 import '../features/users/users_page.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
@@ -56,7 +57,12 @@ class DashboardPage extends StatelessWidget {
         else if (s == null)
           const _Loading()
         else
-          CardGrid(children: userCards(s)),
+          CardGrid(
+            children: userCards(
+              s,
+              onOpen: (seg) => openUserList(context, d.users, seg),
+            ),
+          ),
         const SizedBox(height: 28),
         _sectionTitle('Ingresos · Google AdMob', () => onGo(2)),
         if (d.admobError != null)

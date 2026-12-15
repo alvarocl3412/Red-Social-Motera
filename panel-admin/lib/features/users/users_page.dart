@@ -5,12 +5,19 @@ import '../../core/theme.dart';
 import '../../widgets/charts.dart';
 import '../../widgets/common.dart';
 import '../app_data.dart';
+import 'user_list_page.dart';
 import 'users_api.dart';
 
 /// Tarjetas principales de usuarios (también en el Dashboard).
-List<Widget> userCards(UserStats s, {bool full = false}) => [
+/// Tarjetas de usuarios. Con [onOpen], cada una abre la lista de su grupo.
+List<Widget> userCards(
+  UserStats s, {
+  bool full = false,
+  void Function(UserSegment)? onOpen,
+}) => [
   StatCard(
     label: 'Usuarios totales',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.all),
     value: fmtInt(s.total),
     icon: Icons.groups_outlined,
     color: PColors.accent,
@@ -18,6 +25,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
   ),
   StatCard(
     label: 'Usuarios activos',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.active),
     value: fmtInt(s.active),
     icon: Icons.bolt_outlined,
     color: PColors.green,
@@ -28,6 +36,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
   ),
   StatCard(
     label: 'En línea ahora',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.online),
     value: fmtInt(s.online),
     icon: Icons.wifi_tethering,
     color: PColors.blue,
@@ -37,6 +46,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
   ),
   StatCard(
     label: 'Nuevos hoy',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.today),
     value: fmtInt(s.newToday),
     icon: Icons.person_add_alt,
     color: PColors.purple,
@@ -45,6 +55,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
   if (full) ...[
     StatCard(
       label: 'Activos en 24 h',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.active24h),
       value: fmtInt(s.active24h),
       icon: Icons.today_outlined,
       color: PColors.yellow,
@@ -52,6 +63,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
     ),
     StatCard(
       label: 'Nuevos esta semana',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.week),
       value: fmtInt(s.newWeek),
       icon: Icons.date_range_outlined,
       color: PColors.purple,
@@ -59,6 +71,7 @@ List<Widget> userCards(UserStats s, {bool full = false}) => [
     ),
     StatCard(
       label: 'Nuevos este mes',
+    onTap: onOpen == null ? null : () => onOpen(UserSegment.month),
       value: fmtInt(s.newMonth),
       icon: Icons.calendar_month_outlined,
       color: PColors.purple,
@@ -140,7 +153,13 @@ class _UsersPageState extends State<UsersPage> {
         if (s == null && d.usersError == null)
           const Center(child: CircularProgressIndicator()),
         if (s != null) ...[
-          CardGrid(children: userCards(s, full: true)),
+          CardGrid(
+            children: userCards(
+              s,
+              full: true,
+              onOpen: (seg) => openUserList(context, d.users, seg),
+            ),
+          ),
           const SizedBox(height: 24),
           _growth(s),
           const SizedBox(height: 24),

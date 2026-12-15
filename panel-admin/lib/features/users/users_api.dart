@@ -112,6 +112,76 @@ class ActivityStats {
   final Map<String, (int, int)> items;
 }
 
+/// Grupos de usuarios (uno por tarjeta del panel).
+enum UserSegment {
+  all('all', 'Usuarios totales'),
+  active('active', 'Usuarios activos'),
+  active24h('active_24h', 'Activos en 24 h'),
+  online('online', 'En línea ahora'),
+  today('today', 'Nuevos hoy'),
+  week('week', 'Nuevos esta semana'),
+  month('month', 'Nuevos este mes');
+
+  const UserSegment(this.api, this.title);
+  final String api;
+  final String title;
+}
+
+DateTime? _ts(Object? v) =>
+    v == null ? null : DateTime.fromMillisecondsSinceEpoch((v as num).toInt() * 1000);
+
+class AdminUser {
+  AdminUser(this.j);
+  final Map<String, dynamic> j;
+
+  String get id => '${j['id']}';
+  String get username => '${j['username']}';
+  String get name => '${j['display_name']}';
+  String? get email => j['email'] as String?;
+  bool? get emailVerified => j['email_verified'] as bool?;
+  String? get bio => j['bio'] as String?;
+  String? get province => j['province'] as String?;
+  bool get isPrivate => j['is_private'] == 1;
+  bool get isAdmin => j['is_admin'] == 1;
+  bool get disabled => j['disabled'] == true;
+  int get banCount => (j['ban_count'] as num?)?.toInt() ?? 0;
+  DateTime? get bannedUntil => _ts(j['banned_until']);
+  DateTime? get createdAt => _ts(j['created_at']);
+  DateTime? get lastActive => _ts(j['last_active_at']);
+  DateTime? get lastLogin => _ts(j['last_login_at']);
+  int get followers => (j['followers_count'] as num?)?.toInt() ?? 0;
+  int get following => (j['following_count'] as num?)?.toInt() ?? 0;
+  int get posts => (j['posts_count'] as num?)?.toInt() ?? 0;
+  int get rides => (j['rides_count'] as num?)?.toInt() ?? 0;
+  int get meetups => (j['meetups_attended_count'] as num?)?.toInt() ?? 0;
+  double get km => ((j['total_distance_m'] as num?) ?? 0) / 1000;
+
+  /// Cómo entra: Google, correo y contraseña…
+  String? get signIn => switch (j['sign_in']) {
+    'google.com' => 'Google',
+    'password' => 'Correo y contraseña',
+    'apple.com' => 'Apple',
+    null => null,
+    final other => '$other',
+  };
+
+  int? get age {
+    final b = DateTime.tryParse('${j['birth_date']}');
+    if (b == null) return null;
+    final n = DateTime.now();
+    var a = n.year - b.year;
+    if (n.month < b.month || (n.month == b.month && n.day < b.day)) a--;
+    return a;
+  }
+}
+
+class UserPage {
+  const UserPage(this.total, this.users, this.emailsAvailable);
+  final int total;
+  final List<AdminUser> users;
+  final bool emailsAvailable;
+}
+
 /// Solo para pruebas en local (junto con PANEL_API_URL).
 const _devKey = String.fromEnvironment('PANEL_DEV_KEY');
 
@@ -161,6 +231,31 @@ class UsersApi {
 
   Future<UserStats> users() async =>
       UserStats.fromJson(await _get('/admin/v1/stats/users'));
+
+  Future<UserPage> list(
+    UserSegment segment, {
+    String query = '',
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final qs = Uri(
+      queryParameters: {
+        'segment': segment.api,
+        if (query.isNotEmpty) 'q': query,
+        'offset': '$offset',
+        'limit': '$limit',
+      },
+    ).query;
+    final j = await _get('/admin/v1/users?$qs');
+    return UserPage(
+      (j['total'] as num).toInt(),
+      [
+        for (final u in (j['users'] as List))
+          AdminUser((u as Map).cast<String, dynamic>()),
+      ],
+      j['emails_available'] == true,
+    );
+  }
 
   Future<ActivityStats> activity() async =>
       ActivityStats.fromJson(await _get('/admin/v1/stats/activity'));
