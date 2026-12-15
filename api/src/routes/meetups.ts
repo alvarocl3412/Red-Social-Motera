@@ -10,6 +10,7 @@ import { newRouter } from '../lib/router'
 import type { Row } from '../lib/types'
 import { auth, body, errors, Id, IdParam, json, Lat, Lng, noContent, PageBody, PageQuery, Paginated, Timestamp, UserSummary } from '../schemas/common'
 import { Comment, CommentBody } from '../schemas/posts'
+import { IN_PROGRESS_SQL, LIVE_AFTER_S, LIVE_BEFORE_S, liveState } from '../live/window'
 
 const app = newRouter()
 
@@ -34,6 +35,11 @@ const Meetup = z
     status: z.enum(['scheduled', 'cancelled']),
     going_count: z.number(),
     my_response: z.enum(['going', 'not_going', 'maybe']).nullable(),
+    live_state: z.enum(['not_started', 'in_progress', 'finished']).openapi({
+      description: 'in_progress: el organizador la ha iniciado y aún no la ha finalizado (se puede compartir la ubicación en directo)',
+    }),
+    started_at: Timestamp.nullable(),
+    ended_at: Timestamp.nullable(),
     distance_km: z.number().nullable().openapi({ description: 'Distancia desde la ubicación actual del móvil (lat/lng enviados). null si no se mandó ubicación' }),
     created_at: Timestamp,
   })
@@ -132,6 +138,9 @@ async function presentMeetups(c: any, rows: Row[], viewerId: string, near?: { la
       status: m.status,
       going_count: m.going_count,
       my_response: resp.get(m.id) ?? null,
+      live_state: m.status === 'cancelled' ? 'not_started' : liveState(m as any),
+      started_at: m.started_at ?? null,
+      ended_at: m.ended_at ?? null,
       distance_km: near ? Math.round(haversineKm(near.lat, near.lng, m.meeting_point_lat, m.meeting_point_lng) * 10) / 10 : null,
       created_at: m.created_at,
     })),
@@ -154,12 +163,12 @@ export async function findNearbyMeetups(
   const where = [
     "m.status = 'scheduled'",
     'm.is_hidden = 0',
-    'm.starts_at >= ?',
+    `(m.starts_at >= ? OR ${IN_PROGRESS_SQL('?')})`,
     'm.meeting_point_lat BETWEEN ? AND ? AND m.meeting_point_lng BETWEEN ? AND ?',
     'NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = m.organizer_id) OR (blocker_id = m.organizer_id AND blocked_id = ?))',
     ...(opts.extraWhere ?? []),
   ]
-  const vals: unknown[] = [now(), near.lat - dLat, near.lat + dLat, near.lng - dLng, near.lng + dLng, viewerId, viewerId, ...(opts.extraVals ?? [])]
+  const vals: unknown[] = [now(), now(), near.lat - dLat, near.lat + dLat, near.lng - dLng, near.lng + dLng, viewerId, viewerId, ...(opts.extraVals ?? [])]
   if (opts.publicOnly) {
     where.push("m.visibility = 'public'", 'a.is_private = 0', '(m.club_id IS NULL OR NOT EXISTS (SELECT 1 FROM clubs cl WHERE cl.id = m.club_id AND cl.is_private = 1))')
   }
@@ -223,8 +232,9 @@ app.openapi(
       return c.json({ items: (await presentMeetups(c, slice, me.id, near)) as any[], next_cursor }, 200)
     }
     const cur = decodeCursor<{ t: number; id: string }>(b.cursor)
-    const where = ["m.status = 'scheduled'", 'm.is_hidden = 0', 'm.starts_at >= ?']
-    const vals: unknown[] = [b.from ?? now()]
+    // Sin fecha «desde»: las próximas y las que están en curso
+    const where = ["m.status = 'scheduled'", 'm.is_hidden = 0', b.from ? 'm.starts_at >= ?' : `(m.starts_at >= ? OR ${IN_PROGRESS_SQL('?')})`]
+    const vals: unknown[] = b.from ? [b.from] : [now(), now()]
     if (b.to) {
       where.push('m.starts_at <= ?')
       vals.push(b.to)
@@ -300,7 +310,7 @@ app.openapi(
     const r = await c.env.DB.prepare(
       `${MEETUP_SELECT}
        JOIN meetup_attendees ma ON ma.meetup_id = m.id AND ma.user_id = ?1 AND ma.response IN ('going', 'maybe')
-       WHERE m.is_hidden = 0 AND ${past ? 'm.starts_at < ?2' : 'm.starts_at >= ?2'}
+       WHERE m.is_hidden = 0 AND ${past ? `m.starts_at < ?2 AND NOT ${IN_PROGRESS_SQL('?2')}` : `(m.starts_at >= ?2 OR ${IN_PROGRESS_SQL('?2')})`}
          AND (?3 IS NULL OR ${past ? 'm.starts_at < ?3 OR (m.starts_at = ?3 AND m.id < ?4)' : 'm.starts_at > ?3 OR (m.starts_at = ?3 AND m.id > ?4)'})
        ORDER BY m.starts_at ${past ? 'DESC' : 'ASC'}, m.id ${past ? 'DESC' : 'ASC'} LIMIT ?5`,
     )
@@ -421,8 +431,71 @@ app.openapi(
     const m = await loadMeetup(c, id, me.id)
     if (m.organizer_id !== me.id) throw notFound()
     await c.env.DB.prepare("UPDATE meetups SET status = 'cancelled' WHERE id = ?").bind(id).run()
+    if (liveState(m as any) === 'in_progress') await endLive(c, id)
     await notifyAttendees(c, id, me.id, 'meetup_cancelled')
     return c.body(null, 204)
+  },
+)
+
+// ---------- En curso: iniciar y finalizar (organizador) ----------
+/** Cierra el directo: avisa a todos los conectados, los desconecta y borra las posiciones. */
+async function endLive(c: any, id: string) {
+  await c.env.DB.prepare('UPDATE meetups SET ended_at = ? WHERE id = ? AND ended_at IS NULL').bind(now(), id).run()
+  const stub = c.env.MEETUP_LIVE.get(c.env.MEETUP_LIVE.idFromName(id))
+  await stub.fetch('https://live/end', { method: 'POST' })
+}
+
+app.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/meetups/{id}/start',
+    tags: ['Quedadas'],
+    summary: 'Iniciar la quedada (organizador): los apuntados ya pueden compartir su ubicación en directo',
+    description: 'Desde 2 h antes de la hora. Avisa con un push a los que van o quizá. Se puede volver a iniciar si se finalizó por error.',
+    security: auth,
+    request: { params: IdParam },
+    responses: { 200: json(Meetup, 'Quedada en curso'), ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const { id } = c.req.valid('param')
+    const m = await loadMeetup(c, id, me.id)
+    if (m.organizer_id !== me.id) throw forbidden('NOT_ORGANIZER', 'Solo el organizador puede iniciar la quedada.')
+    if (m.status === 'cancelled') throw badRequest('CANCELLED', 'La quedada está cancelada.')
+    const t = now()
+    if (t < m.starts_at - LIVE_BEFORE_S) throw badRequest('TOO_EARLY', 'Podrás iniciarla desde 2 horas antes de la hora de salida.')
+    if (t > m.starts_at + LIVE_AFTER_S) throw badRequest('TOO_LATE', 'Esta quedada ya pasó.')
+    if (liveState(m as any) !== 'in_progress') {
+      await c.env.DB.prepare('UPDATE meetups SET started_at = ?, ended_at = NULL WHERE id = ?').bind(t, id).run()
+      const r = await c.env.DB.prepare("SELECT user_id FROM meetup_attendees WHERE meetup_id = ? AND response IN ('going', 'maybe')").bind(id).all()
+      for (const a of r.results as Row[]) {
+        await notify(c, { userId: a.user_id, actorId: me.id, type: 'meetup_started', targetType: 'meetup', targetId: id })
+      }
+    }
+    const [fresh] = await presentMeetups(c, [await loadMeetup(c, id, me.id)], me.id)
+    return c.json(fresh as any, 200)
+  },
+)
+
+app.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/meetups/{id}/finish',
+    tags: ['Quedadas'],
+    summary: 'Finalizar la quedada (organizador): se deja de compartir la ubicación de todos',
+    security: auth,
+    request: { params: IdParam },
+    responses: { 200: json(Meetup, 'Quedada terminada'), ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const { id } = c.req.valid('param')
+    const m = await loadMeetup(c, id, me.id)
+    if (m.organizer_id !== me.id) throw forbidden('NOT_ORGANIZER', 'Solo el organizador puede finalizar la quedada.')
+    if (liveState(m as any) !== 'in_progress') throw badRequest('NOT_IN_PROGRESS', 'La quedada no está en curso.')
+    await endLive(c, id)
+    const [fresh] = await presentMeetups(c, [await loadMeetup(c, id, me.id)], me.id)
+    return c.json(fresh as any, 200)
   },
 )
 

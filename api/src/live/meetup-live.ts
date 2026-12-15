@@ -62,6 +62,12 @@ const num = (v: unknown, min: number, max: number) =>
 
 export class MeetupLive extends DurableObject {
   async fetch(request: Request): Promise<Response> {
+    // El organizador ha finalizado (o cancelado) la quedada.
+    if (new URL(request.url).pathname === '/end') {
+      await this.alarm()
+      await this.ctx.storage.deleteAlarm()
+      return new Response(null, { status: 204 })
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 })
     }
@@ -181,7 +187,7 @@ export class MeetupLive extends DurableObject {
   async webSocketClose(ws: WebSocket, code: number) {
     const a = ws.deserializeAttachment() as Attachment | null
     // Si se corta (túnel, sin cobertura) su última posición sigue 10 minutos.
-    if (a?.pos && code !== CLOSE_REPLACED) await this.ctx.storage.put(`p:${a.id}`, a.pos)
+    if (a?.pos && code !== CLOSE_REPLACED && code !== CLOSE_ENDED) await this.ctx.storage.put(`p:${a.id}`, a.pos)
     try {
       ws.close(code === 1005 ? 1000 : code, 'bye')
     } catch {}
@@ -195,6 +201,8 @@ export class MeetupLive extends DurableObject {
   async alarm() {
     for (const ws of this.ctx.getWebSockets()) {
       try {
+        const a = ws.deserializeAttachment() as Attachment | null
+        if (a) ws.serializeAttachment({ ...a, pos: null })
         ws.send(JSON.stringify({ type: 'ended' }))
         ws.close(CLOSE_ENDED, 'ended')
       } catch {}

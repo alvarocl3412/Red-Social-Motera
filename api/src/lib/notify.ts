@@ -11,6 +11,7 @@ export type NotificationType =
   | 'comment'
   | 'meetup_update'
   | 'meetup_cancelled'
+  | 'meetup_started'
   | 'message'
   | 'club_message'
   | 'achievement'
@@ -23,6 +24,7 @@ const SETTING_FOR: Record<NotificationType, string> = {
   comment: 'notify_comments',
   meetup_update: 'notify_meetups',
   meetup_cancelled: 'notify_meetups',
+  meetup_started: 'notify_meetups',
   message: 'notify_messages',
   club_message: 'notify_messages',
   achievement: 'notify_achievements',
@@ -36,6 +38,7 @@ const TEXT: Record<NotificationType, (actor: string) => string> = {
   comment: (a) => `${a} ha comentado tu publicación`,
   meetup_update: () => 'Una quedada a la que vas ha cambiado',
   meetup_cancelled: () => 'Una quedada a la que ibas se ha cancelado',
+  meetup_started: (a) => `${a} ha iniciado la quedada. ¿Compartes tu ubicación con el grupo?`,
   message: (a) => `Nuevo mensaje de ${a}`,
   club_message: (a) => `${a} ha escrito en el chat del club`,
   achievement: () => '¡Has conseguido un logro nuevo!',
@@ -56,8 +59,9 @@ export type NewNotification = {
 export async function notify(c: Context<AppEnv>, n: NewNotification) {
   if (n.actorId && n.actorId === n.userId) return
   const db = c.env.DB
-  // Los mensajes privados y del club no se guardan como notificación: ya tienen su chat
-  if (n.type !== 'message' && n.type !== 'club_message') {
+  // Los mensajes privados y del club no se guardan como notificación: ya tienen su chat.
+  // «Quedada iniciada» solo es un push (vale en el momento).
+  if (n.type !== 'message' && n.type !== 'club_message' && n.type !== 'meetup_started') {
     await db
       .prepare('INSERT INTO notifications (id, user_id, actor_id, type, target_type, target_id) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(uuidv7(), n.userId, n.actorId ?? null, n.type, n.targetType ?? null, n.targetId ?? null)

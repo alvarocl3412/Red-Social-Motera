@@ -460,9 +460,19 @@ if (process.env.ADMIN_UID) {
   })
   await call(B, 'PUT', `/v1/meetups/${today.id}/attendance`, { response: 'going' })
   const livePath = (id) => `/v1/meetups/${id}/live`
+  // Hasta que el organizador no la inicia, no hay directo
+  if (today.live_state !== 'not_started') { failed++; console.log('✗ quedada sin iniciar', today.live_state) }
+  await call(B, 'GET', livePath(today.id), null, 403)
+  await call(B, 'POST', `/v1/meetups/${today.id}/start`, null, 403) // solo el organizador
+  await call(A, 'POST', `/v1/meetups/${meetup.id}/start`, null, 400) // dentro de 7 días: demasiado pronto
+  await call(A, 'POST', `/v1/meetups/${today.id}/finish`, null, 400) // no está en curso
+  const started = await call(A, 'POST', `/v1/meetups/${today.id}/start`)
+  if (started?.live_state !== 'in_progress' || !started.started_at) { failed++; console.log('✗ iniciar quedada', started) }
+  const myLive = await call(B, 'GET', '/v1/me/meetups')
+  if (myLive.items.find((m) => m.id === today.id)?.live_state !== 'in_progress') { failed++; console.log('✗ en curso en mis quedadas') }
   await call(A, 'GET', livePath(today.id), null, 426) // sin WebSocket
   await call(C, 'GET', livePath(today.id), null, [403, 404]) // no apuntada
-  await call(B, 'GET', livePath(meetup.id), null, 403) // dentro de 7 días: aún no
+  await call(B, 'GET', livePath(meetup.id), null, 403) // otra quedada, sin iniciar
   const open = (uid, id) =>
     new Promise((resolve, reject) => {
       const ws = new WS(BASE.replace(/^http/, 'ws') + livePath(id), { headers: { Authorization: `Bearer dev:${uid}` } })
@@ -515,7 +525,22 @@ if (process.env.ADMIN_UID) {
     const wb3 = await open(B, today.id)
     const hb3 = await wb3.next('hello')
     check(hb3 && !hb3.positions.some((p) => p.user_id === a.id), 'tras dejar de compartir ya no sale', hb3)
-    for (const w of [wa2, wb2, wb3]) w.close()
+    // Finalizar corta a todos
+    wa2.send(JSON.stringify({ type: 'pos', lat: 40.64, lng: -4.0 }))
+    await wb3.next('pos')
+    const fin = await call(A, 'POST', `/v1/meetups/${today.id}/finish`)
+    check(fin?.live_state === 'finished' && fin.ended_at, 'finalizar quedada', fin)
+    check((await wb3.next('ended')) != null, 'al finalizar todos reciben «ended»')
+    // El servidor manda el cierre 4001 (el cliente lo ve en «closing» aunque el TCP tarde en cerrarse)
+    await new Promise((r) => setTimeout(r, 500))
+    check(wb3.readyState >= 2, 'al finalizar se cierra la conexión', wb3.readyState)
+    await call(B, 'GET', livePath(today.id), null, 403)
+    const again = await call(A, 'POST', `/v1/meetups/${today.id}/start`) // reanudar si se finalizó por error
+    check(again?.live_state === 'in_progress', 'volver a iniciar', again)
+    const wb4 = await open(B, today.id)
+    const hb4 = await wb4.next('hello')
+    check(hb4 && hb4.positions.length === 0, 'al reanudar no quedan posiciones viejas', hb4)
+    for (const w of [wa2, wb2, wb4]) w.close()
   } catch (e) {
     failed++
     console.log('✗ directo:', e.message)

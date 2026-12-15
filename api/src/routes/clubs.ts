@@ -1,3 +1,4 @@
+import { IN_PROGRESS_SQL } from '../live/window'
 import { createRoute, z } from '@hono/zod-openapi'
 import { checkAchievements } from '../lib/achievements'
 import { clubRole, getUserById, isBlocked, likePattern } from '../lib/access'
@@ -563,7 +564,7 @@ app.openapi(
     const cur = decodeCursor<{ t: number; id: string }>(q.cursor)
     const r = await c.env.DB.prepare(
       `${MEETUP_SELECT}
-       WHERE m.club_id = ?1 AND m.status = 'scheduled' AND m.is_hidden = 0 AND m.starts_at >= ?2
+       WHERE m.club_id = ?1 AND m.status = 'scheduled' AND m.is_hidden = 0 AND (m.starts_at >= ?2 OR ${IN_PROGRESS_SQL('?2')})
          AND (?3 IS NULL OR m.starts_at > ?3 OR (m.starts_at = ?3 AND m.id > ?4))
        ORDER BY m.starts_at, m.id LIMIT ?5`,
     )

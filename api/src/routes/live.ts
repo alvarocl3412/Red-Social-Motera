@@ -4,18 +4,16 @@ import { canSeeMeetup } from '../lib/access'
 import { ApiError, forbidden, notFound } from '../lib/errors'
 import { url } from '../lib/present'
 import type { LiveUser } from '../live/meetup-live'
+import { LIVE_AFTER_S, liveState } from '../live/window'
 
 /**
  * Ubicación en directo de una quedada (WebSocket). Pasa por los mismos
  * controles que el resto de /v1 (App Check, token, usuario no baneado) y
  * además: la quedada se puede ver, no está cancelada, estás apuntado
- * (voy / quizá) y es su día (desde 2 h antes hasta 12 h después de la hora).
+ * (voy / quizá) y está en curso (el organizador la ha iniciado y no la ha
+ * finalizado; como mucho hasta 12 h después de la hora).
  */
 const app = new Hono<AppEnv>()
-
-/** Ventana en la que se puede compartir (segundos respecto a la hora de la quedada). */
-export const LIVE_BEFORE_S = 2 * 3600
-export const LIVE_AFTER_S = 12 * 3600
 
 app.get('/v1/meetups/:id/live', async (c) => {
   const me = c.get('user')
@@ -30,11 +28,10 @@ app.get('/v1/meetups/:id/live', async (c) => {
     .bind(id, me.id)
     .first()
   if (!going) throw forbidden('NOT_ATTENDING', 'Apúntate a la quedada para ver dónde va el grupo.')
-  const nowS = Math.floor(Date.now() / 1000)
   const until = m.starts_at + LIVE_AFTER_S
-  if (nowS < m.starts_at - LIVE_BEFORE_S || nowS > until) {
-    throw forbidden('LIVE_CLOSED', 'La ubicación en directo solo está disponible el día de la quedada.')
-  }
+  const state = liveState(m as any)
+  if (state === 'not_started') throw forbidden('LIVE_NOT_STARTED', 'El organizador aún no ha iniciado la quedada.')
+  if (state === 'finished') throw forbidden('LIVE_FINISHED', 'La quedada ya ha terminado.')
   if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
     throw new ApiError(426, 'UPGRADE_REQUIRED', 'Conecta por WebSocket.')
   }
