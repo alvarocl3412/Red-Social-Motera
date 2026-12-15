@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// Error devuelto por la API de Rodada: `{"error": {"code", "message"}}`.
+/// Error devuelto por la API de MotoVerse: `{"error": {"code", "message"}}`.
 class ApiException implements Exception {
   const ApiException(this.status, this.code, this.message);
 
@@ -19,7 +19,7 @@ class ApiException implements Exception {
   String toString() => 'ApiException($status, $code): $message';
 }
 
-/// Cliente HTTP de la API de Rodada. Añade el token de Firebase Auth y el de
+/// Cliente HTTP de la API de MotoVerse. Añade el token de Firebase Auth y el de
 /// App Check a cada petición.
 class ApiClient {
   ApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();

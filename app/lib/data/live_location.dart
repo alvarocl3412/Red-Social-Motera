@@ -141,7 +141,7 @@ Stream<GpsFix> livePositions() {
       distanceFilter: 15,
       intervalDuration: const Duration(seconds: 5),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Rodada está compartiendo tu ubicación',
+        notificationTitle: 'MotoVerse está compartiendo tu ubicación',
         notificationText:
             'Los de tu quedada ven dónde vas. Entra en la quedada para dejar de compartir.',
         enableWakeLock: true,

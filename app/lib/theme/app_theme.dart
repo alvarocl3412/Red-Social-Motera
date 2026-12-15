@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Brand colors for Rodada.
+/// Brand colors for MotoVerse.
 class AppColors {
   AppColors._();
 

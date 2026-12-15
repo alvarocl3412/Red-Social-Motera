@@ -59,7 +59,7 @@ class RodadaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Rodada',
+      title: 'MotoVerse',
       debugShowCheckedModeBanner: false,
       theme: theme ?? AppTheme.dark(),
       home: const IntroScreen(),

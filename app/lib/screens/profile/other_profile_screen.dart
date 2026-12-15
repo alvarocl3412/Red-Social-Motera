@@ -144,7 +144,7 @@ class _OtherProfileScreenState extends State<OtherProfileScreen> {
                 user: p.username,
                 firstName: p.name.split(' ').first,
                 shareText: () =>
-                    'Sigue a ${p.name} (@${p.username}) en Rodada, la red social motera 🏍️',
+                    'Sigue a ${p.name} (@${p.username}) en MotoVerse, la red social motera 🏍️',
               ),
               icon: const Icon(Icons.more_horiz, color: AppColors.textPrimary),
             ),

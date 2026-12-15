@@ -1,4 +1,4 @@
-"""Sube y publica versiones de Rodada en Google Play (API oficial de Google
+"""Sube y publica versiones de MotoVerse en Google Play (API oficial de Google
 Play Developer). Lo usan los flujos de GitHub Actions que lanza el panel de
 administración.
 

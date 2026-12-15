@@ -9,7 +9,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 /// En debug se usan los ID de prueba de Google (anuncios de ejemplo que no
 /// pagan); en release, el bloque real de Android. iOS sigue con el de prueba.
 
-/// Bloque «Generar ruta» (bonificado) de la cuenta de AdMob de Rodada. En
+/// Bloque «Generar ruta» (bonificado) de la cuenta de AdMob de MotoVerse. En
 /// debug se usa siempre el de prueba, para no pulsar anuncios reales.
 const _rewardedAndroidReal = String.fromEnvironment(
   'ADMOB_REWARDED_ANDROID',

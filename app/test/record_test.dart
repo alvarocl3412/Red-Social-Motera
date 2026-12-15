@@ -249,7 +249,7 @@ void main() {
       await tester.pumpWidget(_app(const RecordScreen()));
       await tester.pumpAndSettle();
       expect(
-        find.text('Rodada necesita tu ubicación para grabar.'),
+        find.text('MotoVerse necesita tu ubicación para grabar.'),
         findsOneWidget,
       );
       expect(find.text('Reintentar GPS'), findsOneWidget);

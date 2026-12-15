@@ -55,16 +55,16 @@ Future<int> _save(List<MediaItem> items) async {
   if (!await Gal.hasAccess(toAlbum: true) &&
       !await Gal.requestAccess(toAlbum: true)) {
     throw const MediaActionException(
-      'Da permiso a Rodada para guardar en la galería.',
+      'Da permiso a MotoVerse para guardar en la galería.',
     );
   }
   final files = await _download(items);
   try {
     for (var i = 0; i < files.length; i++) {
       if (items[i].isVideo) {
-        await Gal.putVideo(files[i].path, album: 'Rodada');
+        await Gal.putVideo(files[i].path, album: 'MotoVerse');
       } else {
-        await Gal.putImage(files[i].path, album: 'Rodada');
+        await Gal.putImage(files[i].path, album: 'MotoVerse');
       }
     }
   } on GalException catch (e) {

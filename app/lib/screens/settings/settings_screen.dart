@@ -275,7 +275,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 24),
               Center(
                 child: Text(
-                  'Rodada 1.0 · Condiciones · Privacidad',
+                  'MotoVerse 1.0 · Condiciones · Privacidad',
                   style: bodyStyle(context, 12, color: AppColors.textMuted),
                 ),
               ),

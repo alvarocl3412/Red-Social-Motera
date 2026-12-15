@@ -64,10 +64,10 @@ app.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
 app.doc31('/openapi.json', (c) => ({
   openapi: '3.1.0',
   info: {
-    title: 'Rodada API',
+    title: 'MotoVerse API',
     version: '0.1.0',
     description:
-      'API de Rodada, la red social motera.\n\n' +
+      'API de MotoVerse, la red social motera.\n\n' +
       '**Autenticación**: cabecera `Authorization: Bearer <token de Firebase>` y, en producción, `X-Firebase-AppCheck: <token>`.\n\n' +
       '**Primer uso**: tras iniciar sesión con Google, llama a `POST /v1/auth/register`.\n\n' +
       '**Errores**: siempre `{ "error": { "code", "message", "details" } }`.\n\n' +
@@ -78,7 +78,7 @@ app.doc31('/openapi.json', (c) => ({
   servers: [{ url: new URL(c.req.url).origin }],
 }))
 
-app.get('/docs', swaggerUI({ url: '/openapi.json', persistAuthorization: true, title: 'Rodada API' }))
+app.get('/docs', swaggerUI({ url: '/openapi.json', persistAuthorization: true, title: 'MotoVerse API' }))
 
 app.get('/', (c) => c.redirect(c.env.SWAGGER_ENABLED === 'true' ? '/docs' : '/v1/health'))
 

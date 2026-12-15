@@ -303,7 +303,7 @@ String postShareText(
 }) {
   final t = (text ?? '').trim();
   return [
-    'Mira esta publicación de $author (@$username) en Rodada 🏍️',
+    'Mira esta publicación de $author (@$username) en MotoVerse 🏍️',
     if (t.isNotEmpty) '«$t»',
     if (id != null) postLink(id),
   ].join('\n\n');

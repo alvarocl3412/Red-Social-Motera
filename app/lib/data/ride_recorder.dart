@@ -408,7 +408,7 @@ Stream<GpsFix> gpsPositions() {
       distanceFilter: 5,
       intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Rodada está grabando tu ruta',
+        notificationTitle: 'MotoVerse está grabando tu ruta',
         notificationText: 'Sigue grabando con la pantalla apagada.',
         enableWakeLock: true,
       ),

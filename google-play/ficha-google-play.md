@@ -1,4 +1,4 @@
-# Rodada en Google Play: todo lo que hay que rellenar
+# MotoVerse en Google Play: todo lo que hay que rellenar
 
 Paquete: `com.rodada.rodada` · Versión: 1.0.0 (código 1) · AAB: `google-play/rodada-1.0.0+1.aab` (firmado con la clave de subida, no se sube a git).
 
@@ -10,20 +10,20 @@ Huella de la **clave de subida** (por si Play o Firebase la piden):
 
 ## 1. Ficha de la tienda
 
-**Nombre de la app** (máx. 30): `Rodada: red social motera`
+**Nombre de la app** (máx. 30): `MotoVerse: red social motera`
 
 **Descripción breve** (máx. 80):
 > Graba tus rutas en moto, genera vueltas con curvas y apúntate a quedadas.
 
 **Descripción completa** (máx. 4000):
 
-> Rodada es la red social de los moteros. Graba tus rutas, descubre carreteras de curvas, apúntate a quedadas cerca de ti y comparte cada rodada con tu gente.
+> MotoVerse es la red social de los moteros. Graba tus rutas, descubre carreteras de curvas, apúntate a quedadas cerca de ti y comparte cada rodada con tu gente.
 >
 > 🏍️ GRABA CADA RODADA
-> Pulsa Iniciar y sal a rodar. Rodada registra el recorrido, los kilómetros, el tiempo, la velocidad media y la altitud, también con la pantalla apagada. Al terminar, guarda la ruta, asígnala a tu moto y compártela.
+> Pulsa Iniciar y sal a rodar. MotoVerse registra el recorrido, los kilómetros, el tiempo, la velocidad media y la altitud, también con la pantalla apagada. Al terminar, guarda la ruta, asígnala a tu moto y compártela.
 >
 > 🔄 GENERA VUELTAS EN MOTO
-> ¿No sabes por dónde ir? Elige la distancia y Rodada te propone una ruta circular desde donde estés, buscando carreteras con curvas. Ábrela en el mapa y sal.
+> ¿No sabes por dónde ir? Elige la distancia y MotoVerse te propone una ruta circular desde donde estés, buscando carreteras con curvas. Ábrela en el mapa y sal.
 >
 > 📍 QUEDADAS CERCA DE TI
 > Encuentra rutas en grupo a menos de 50 km, mira quién va y apúntate con un toque. Organiza tus propias quedadas y añádelas a tu calendario.
@@ -43,9 +43,9 @@ Huella de la **clave de subida** (por si Play o Firebase la piden):
 > TU PRIVACIDAD, BAJO CONTROL
 > Elige si tu perfil es público o privado, bloquea y denuncia a quien no respete las normas y borra tu cuenta cuando quieras desde los ajustes.
 >
-> Rodada es gratis. Antes de generar una ruta verás un anuncio en vídeo corto.
+> MotoVerse es gratis. Antes de generar una ruta verás un anuncio en vídeo corto.
 >
-> Rodada es para mayores de 16 años. Usa la app con responsabilidad: no la manejes mientras conduces.
+> MotoVerse es para mayores de 16 años. Usa la app con responsabilidad: no la manejes mientras conduces.
 >
 > Mapas © colaboradores de OpenStreetMap.
 
@@ -127,11 +127,11 @@ Tipos de datos (todos **recogidos**, **no compartidos** con terceros: Firebase y
 
 Así, en la fila de «Ubicación aproximada» de la tabla anterior, marca también **compartida** y añade esas finalidades. Fuente: [guía de Google para AdMob y la sección de seguridad de los datos](https://developers.google.com/admob/android/privacy/play-data-disclosure).
 
-**No** se recoge: información financiera, salud, contactos, calendario (solo se escribe en el móvil), audio suelto (el micrófono solo se usa dentro de los vídeos) ni historial web. Rodada no usa Analytics ni Crashlytics: los diagnósticos de arriba son solo los de AdMob.
+**No** se recoge: información financiera, salud, contactos, calendario (solo se escribe en el móvil), audio suelto (el micrófono solo se usa dentro de los vídeos) ni historial web. MotoVerse no usa Analytics ni Crashlytics: los diagnósticos de arriba son solo los de AdMob.
 
 ### Permisos y declaraciones especiales
 - **Servicio en primer plano de ubicación** (`FOREGROUND_SERVICE_LOCATION`): Play pide declararlo. Tipo: «Ubicación». Descripción (dos usos, los dos iniciados por el usuario):
-  > «1) Grabar la ruta en moto que el usuario inicia pulsando Iniciar, con la pantalla apagada, mostrando una notificación permanente hasta que pulsa Terminar. 2) Ubicación en directo en una quedada: con la quedada iniciada por su organizador, el usuario apuntado pulsa «Compartir mi ubicación» y su posición se envía cada 10 segundos solo a los demás apuntados, también con la pantalla apagada, con una notificación permanente («Rodada está compartiendo tu ubicación») hasta que pulsa «Dejar de compartir» o el organizador finaliza la quedada.»
+  > «1) Grabar la ruta en moto que el usuario inicia pulsando Iniciar, con la pantalla apagada, mostrando una notificación permanente hasta que pulsa Terminar. 2) Ubicación en directo en una quedada: con la quedada iniciada por su organizador, el usuario apuntado pulsa «Compartir mi ubicación» y su posición se envía cada 10 segundos solo a los demás apuntados, también con la pantalla apagada, con una notificación permanente («MotoVerse está compartiendo tu ubicación») hasta que pulsa «Dejar de compartir» o el organizador finaliza la quedada.»
 
   Pide un **vídeo** corto (YouTube oculto vale) grabando la pantalla. Que salgan los dos usos: Grabar → Iniciar → bloquear el móvil → se ve la notificación → Terminar; y Quedada de hoy → Iniciar quedada → Ver mapa → Compartir mi ubicación → aviso → bloquear el móvil → notificación → Dejar de compartir.
 - No se usa ubicación en segundo plano (`ACCESS_BACKGROUND_LOCATION`), así que no hace falta esa declaración.

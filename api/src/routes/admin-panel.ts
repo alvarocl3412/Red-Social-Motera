@@ -637,7 +637,7 @@ async function getSetting(db: D1Database, key: string) {
 export async function sendAdminEmail(env: Bindings, subject: string, text: string): Promise<string | null> {
   const [to, key] = await Promise.all([getSetting(env.DB, 'email_to'), getSetting(env.DB, 'resend_key')])
   if (!to || !key) return 'Falta configurar el correo en el panel (Ajustes).'
-  const from = (await getSetting(env.DB, 'email_from')) || 'Rodada <onboarding@resend.dev>'
+  const from = (await getSetting(env.DB, 'email_from')) || 'MotoVerse <onboarding@resend.dev>'
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -691,7 +691,7 @@ app.put('/admin/v1/settings/email', async (c) => {
 })
 
 app.post('/admin/v1/settings/email/test', async (c) => {
-  const e = await sendAdminEmail(c.env, 'Rodada · correo de prueba', 'Si lees esto, los avisos del panel de administración ya te llegan por correo.')
+  const e = await sendAdminEmail(c.env, 'MotoVerse · correo de prueba', 'Si lees esto, los avisos del panel de administración ya te llegan por correo.')
   if (e) return c.json(err('EMAIL_FAILED', e), 400)
   return c.json({ ok: true })
 })
@@ -704,7 +704,7 @@ export async function emailSuggestion(env: Bindings, s: { category: string; body
   const who = u ? `${u.display_name} (@${u.username})` : 'Usuario'
   const e = await sendAdminEmail(
     env,
-    `Rodada · ${label}: ${s.body.replace(/\s+/g, ' ').slice(0, 60)}`,
+    `MotoVerse · ${label}: ${s.body.replace(/\s+/g, ' ').slice(0, 60)}`,
     `${label} enviada por ${who}${s.app_version ? ` desde la app ${s.app_version}` : ''}:\n\n${s.body}\n\nPuedes verla y marcarla como leída en el panel → Administrador → Sugerencias.`,
   )
   if (e) console.error('suggestion_email', e)

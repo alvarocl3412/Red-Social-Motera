@@ -1,7 +1,7 @@
 # Panel de administración (Windows)
 
 App de escritorio para controlar las apps móviles: usuarios, ingresos de AdMob
-y nuevas versiones en Google Play. De momento gestiona **Rodada**; para añadir
+y nuevas versiones en Google Play. De momento gestiona **MotoVerse**; para añadir
 otra app basta con añadirla a `lib/apps/app_registry.dart`.
 
 ## Instalar en un PC
@@ -40,7 +40,7 @@ de las 03:30 UTC.
 1. En el mismo proyecto de Google Cloud activa la **Google Play Android
    Developer API** y crea una **cuenta de servicio** con una clave JSON.
 2. En Play Console → Usuarios y permisos → invita el correo de la cuenta de
-   servicio con permiso para **publicar versiones** de Rodada.
+   servicio con permiso para **publicar versiones** de MotoVerse.
 3. En GitHub → Settings → Secrets and variables → Actions, crea:
    - `PLAY_SERVICE_ACCOUNT_JSON`: el JSON de la cuenta de servicio
    - `UPLOAD_KEYSTORE_BASE64`: la clave de subida `.jks` en base64

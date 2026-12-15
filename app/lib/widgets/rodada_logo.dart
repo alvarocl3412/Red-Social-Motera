@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Orange rounded square with the Rodada motorbike mark.
+/// Orange rounded square with the MotoVerse motorbike mark.
 class RodadaLogo extends StatelessWidget {
   const RodadaLogo({
     super.key,

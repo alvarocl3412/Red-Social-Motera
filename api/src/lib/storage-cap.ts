@@ -45,5 +45,5 @@ export async function reserveStorage(env: Bindings, bytes: number) {
     await measureStorage(env)
     if (await tryReserve(db, bytes)) return
   }
-  throw new ApiError(507, 'STORAGE_FULL', 'El almacenamiento de fotos de Rodada está lleno. De momento no se pueden subir más fotos ni rutas.')
+  throw new ApiError(507, 'STORAGE_FULL', 'El almacenamiento de fotos de MotoVerse está lleno. De momento no se pueden subir más fotos ni rutas.')
 }

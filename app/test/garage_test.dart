@@ -89,7 +89,7 @@ void main() {
     };
     await _pump(tester, EditBikeScreen(bike: _mt07()));
 
-    expect(find.text('+ 6.240 km'), findsOneWidget); // grabados con Rodada
+    expect(find.text('+ 6.240 km'), findsOneWidget); // grabados con MotoVerse
     await tester.enterText(find.byType(TextField).at(4), '19000');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();

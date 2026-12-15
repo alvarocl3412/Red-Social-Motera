@@ -51,7 +51,7 @@ class Motorcycle {
   /// Lo que marca el cuentakilómetros (los que traía + los grabados).
   final int odometerKm;
 
-  /// Solo los km grabados con Rodada con esta moto.
+  /// Solo los km grabados con MotoVerse con esta moto.
   final double rodadaKm;
   final String? photoUrl;
 

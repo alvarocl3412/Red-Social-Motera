@@ -337,7 +337,7 @@ class _EditBikeScreenState extends State<EditBikeScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Grabados con Rodada',
+                            'Grabados con MotoVerse',
                             style: bodyStyle(
                               context,
                               13.5,

@@ -128,7 +128,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen>
       setState(
         () =>
             _error = e.code.contains('Access') || e.code.contains('Permission')
-            ? 'Rodada necesita permiso de cámara y micrófono para hacer '
+            ? 'MotoVerse necesita permiso de cámara y micrófono para hacer '
                   'historias. Actívalo en los ajustes del móvil.'
             : 'No se ha podido abrir la cámara.',
       );

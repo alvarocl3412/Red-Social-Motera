@@ -2,8 +2,8 @@
 # panel de administración cuando pulsas «Publicar» y lo confirmas. Google
 # revisa la versión y la publica sola cuando la aprueba.
 
-name: Rodada · publicar en Google Play
-run-name: "Publicar Rodada ${{ inputs.version_name }} (${{ inputs.version_code }}) · ${{ inputs.track }} · id:${{ inputs.request_id }}"
+name: MotoVerse · publicar en Google Play
+run-name: "Publicar MotoVerse ${{ inputs.version_name }} (${{ inputs.version_code }}) · ${{ inputs.track }} · id:${{ inputs.request_id }}"
 
 on:
   workflow_dispatch:

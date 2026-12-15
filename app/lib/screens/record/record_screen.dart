@@ -282,9 +282,9 @@ class _RecordScreenState extends State<RecordScreen>
 
   String _gpsText(LocationProblem p) => switch (p) {
     LocationProblem.serviceOff => 'Activa la ubicación del móvil para grabar.',
-    LocationProblem.denied => 'Rodada necesita tu ubicación para grabar.',
+    LocationProblem.denied => 'MotoVerse necesita tu ubicación para grabar.',
     LocationProblem.deniedForever =>
-      'Permite la ubicación a Rodada en los ajustes para grabar.',
+      'Permite la ubicación a MotoVerse en los ajustes para grabar.',
     LocationProblem.unavailable => 'No se encuentra el GPS.',
   };
 

@@ -457,7 +457,7 @@ class _FeedHeader extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 16),
-          Expanded(child: Text('Rodada', style: titleStyle(context, 26))),
+          Expanded(child: Text('MotoVerse', style: titleStyle(context, 26))),
           _HeaderIcon(
             icon: Icons.search,
             label: 'Buscar moteros',

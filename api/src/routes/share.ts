@@ -93,7 +93,7 @@ app.get('/p/:id', async (c) => {
   if (!p) return notAvailable(c, 'publicación')
   return page(c, {
     kind: 'Publicación',
-    title: `${p.display_name} en Rodada`,
+    title: `${p.display_name} en MotoVerse`,
     subtitle: `@${p.username}${p.place_name ? ` · ${p.place_name}` : ''}`,
     facts: [],
     text: p.body,
@@ -147,16 +147,16 @@ function page(c: any, d: PageData, status = 200) {
   const url = c.req.url
   const description = clip([d.subtitle, ...d.facts, d.text ?? ''].filter(Boolean).join(' · '), 200)
   // Si el enlace se abre dentro de otra app (WhatsApp, Instagram…), este botón
-  // pide a Android que abra Rodada; si no está instalada, va a Google Play.
+  // pide a Android que abra MotoVerse; si no está instalada, va a Google Play.
   const intent = `intent://${new URL(url).host}${new URL(url).pathname}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(d.title)} · Rodada</title>
+<title>${esc(d.title)} · MotoVerse</title>
 <meta name="description" content="${esc(description)}">
-<meta property="og:site_name" content="Rodada">
+<meta property="og:site_name" content="MotoVerse">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(d.title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -194,8 +194,8 @@ ${d.image ? `<meta property="og:image" content="${esc(d.image)}">\n<meta name="t
     </div>
   </div>
   <a class="btn main" href="${esc(intent)}">Abrir en la app</a>
-  <a class="btn alt" href="${PLAY_URL}">Descargar Rodada en Google Play</a>
-  <div class="note">Rodada, la red social motera: rutas, quedadas y moteros cerca de ti.</div>
+  <a class="btn alt" href="${PLAY_URL}">Descargar MotoVerse en Google Play</a>
+  <div class="note">MotoVerse, la red social motera: rutas, quedadas y moteros cerca de ti.</div>
 </main>
 </body>
 </html>`
@@ -208,11 +208,11 @@ function notAvailable(c: any, what: string) {
   return page(
     c,
     {
-      kind: 'Rodada',
+      kind: 'MotoVerse',
       title: `Esta ${what} no está disponible`,
       subtitle: 'Puede que sea privada o que se haya borrado.',
       facts: [],
-      text: 'Si tienes Rodada, ábrela en la app para verla si tienes acceso.',
+      text: 'Si tienes MotoVerse, ábrela en la app para verla si tienes acceso.',
       image: null,
     },
     404,

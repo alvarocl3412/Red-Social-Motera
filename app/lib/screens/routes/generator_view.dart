@@ -562,7 +562,7 @@ class _GeneratorViewState extends State<GeneratorView> {
         Text(
           _adCredit
               ? 'Ya has visto el vídeo: la siguiente ruta va sin anuncio.'
-              : 'Antes de generar la ruta verás un vídeo corto. Así Rodada '
+              : 'Antes de generar la ruta verás un vídeo corto. Así MotoVerse '
                     'sigue siendo gratis.',
           textAlign: TextAlign.center,
           style: bodyStyle(context, 12, color: AppColors.textMuted),

@@ -209,7 +209,7 @@ class _StoryScreenState extends State<StoryScreen>
         user: _group.user.username,
         firstName: _group.user.name.split(' ').first,
         shareText: () =>
-            'Mira la historia de ${_group.user.name} (@${_group.user.username}) en Rodada 🏍️',
+            'Mira la historia de ${_group.user.name} (@${_group.user.username}) en MotoVerse 🏍️',
       );
       if (mounted) _resume();
     }

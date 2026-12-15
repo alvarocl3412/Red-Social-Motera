@@ -127,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
       case LoginOutcome.cancelled:
         setState(() => _loading = false);
       case LoginOutcome.notRegistered:
-        // Cuenta sin perfil de Rodada: completar el registro.
+        // Cuenta sin perfil de MotoVerse: completar el registro.
         setState(() => _loading = false);
         _showError('Completa tu perfil para empezar a rodar.');
         push(

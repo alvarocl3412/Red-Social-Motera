@@ -51,20 +51,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     _refresh();
   }
 
-  /// Nombre, km, el enlace de Rodada y el de Google Maps para abrirla.
+  /// Nombre, km, el enlace de MotoVerse y el de Google Maps para abrirla.
   Future<String> _shareText() async {
     final r = _r;
     String? maps;
     try {
       maps = await RoutesApi.googleMapsLink(r.id);
     } catch (_) {
-      // Sin Google Maps se comparte igual con el enlace de Rodada.
+      // Sin Google Maps se comparte igual con el enlace de MotoVerse.
     }
     final km = r.distanceKm == null ? null : '${r.distanceKm!.round()} km';
     final who = _mine ? 'mi ruta' : 'la ruta de ${r.author.name}';
     return [
       '🏍️ ${r.title}${km == null ? '' : ' · $km'}',
-      'Mira $who en Rodada:',
+      'Mira $who en MotoVerse:',
       routeLink(r.id),
       if (maps != null) ...['', 'En Google Maps:', maps],
     ].join('\n');

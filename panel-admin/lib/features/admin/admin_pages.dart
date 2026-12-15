@@ -1219,7 +1219,7 @@ Future<bool> confirmDeleteUser(
     return null;
   });
   if (done && !firebase && context.mounted) {
-    snack(context, 'Cuenta borrada en Rodada, pero no se pudo borrar en Firebase. Bórrala a mano en la consola de Firebase → Authentication.');
+    snack(context, 'Cuenta borrada en MotoVerse, pero no se pudo borrar en Firebase. Bórrala a mano en la consola de Firebase → Authentication.');
   }
   return done;
 }

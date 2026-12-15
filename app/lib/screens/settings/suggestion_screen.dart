@@ -95,7 +95,7 @@ class _SuggestionScreenState extends State<SuggestionScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Lo lee directamente el equipo de Rodada. No compartas datos '
+                'Lo lee directamente el equipo de MotoVerse. No compartas datos '
                 'personales de otras personas.',
                 style: bodyStyle(context, 12, color: AppColors.textMuted),
               ),

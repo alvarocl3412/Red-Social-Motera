@@ -47,7 +47,7 @@ const _apiOverride = String.fromEnvironment('PANEL_API_URL');
 const managedApps = [
   ManagedApp(
     id: 'rodada',
-    name: 'Rodada',
+    name: 'MotoVerse',
     description: 'La red social de los moteros',
     icon: Icons.two_wheeler,
     color: Color(0xFFFF7A2F),

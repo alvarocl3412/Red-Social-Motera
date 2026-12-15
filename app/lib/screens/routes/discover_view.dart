@@ -17,7 +17,7 @@ import '../../widgets/ui.dart';
 import 'my_routes_view.dart' show durationText;
 import 'route_detail_screen.dart';
 
-/// 3c · Descubrir: todas las rutas públicas de los moteros de Rodada.
+/// 3c · Descubrir: todas las rutas públicas de los moteros de MotoVerse.
 class DiscoverView extends StatefulWidget {
   const DiscoverView({super.key});
 

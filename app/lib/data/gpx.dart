@@ -71,7 +71,7 @@ String buildGpx({
     'gpx',
     attributes: {
       'version': '1.1',
-      'creator': 'Rodada',
+      'creator': 'MotoVerse',
       'xmlns': 'http://www.topografix.com/GPX/1/1',
     },
     nest: () {

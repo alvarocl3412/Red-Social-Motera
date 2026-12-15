@@ -108,7 +108,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                               children: [
                                 const TextSpan(
                                   text:
-                                      'Has recorrido 1.000 km grabando tus rutas con Rodada. El siguiente es ',
+                                      'Has recorrido 1.000 km grabando tus rutas con MotoVerse. El siguiente es ',
                                 ),
                                 TextSpan(
                                   text: 'Cinco mil',

@@ -156,7 +156,7 @@ class _RecoverPasswordScreenState extends State<RecoverPasswordScreen> {
         ],
         bottom: [
           Text(
-            '¿Entraste con Google? Tu contraseña la gestiona Google, no Rodada.',
+            '¿Entraste con Google? Tu contraseña la gestiona Google, no MotoVerse.',
             textAlign: TextAlign.center,
             style: bodyStyle(context, 13, color: AppColors.textMuted),
           ),

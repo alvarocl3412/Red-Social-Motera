@@ -247,7 +247,7 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
                 context,
                 () => [
                   '🏍️ ${m.title}',
-                  'Apúntate a esta quedada en Rodada:',
+                  'Apúntate a esta quedada en MotoVerse:',
                   meetupLink(_id!),
                 ].join('\n'),
               ),

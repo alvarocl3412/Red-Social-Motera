@@ -17,7 +17,7 @@ enum ShareKind { route, post, meetup }
 /// Lo que abre un enlace: una ruta, una publicación o una quedada.
 typedef ShareTarget = ({ShareKind kind, String id});
 
-/// Lee un enlace de Rodada (`https://dominio/r/id`…). null si no es nuestro.
+/// Lee un enlace de MotoVerse (`https://dominio/r/id`…). null si no es nuestro.
 ShareTarget? parseShareLink(Uri uri) {
   final base = Uri.parse(shareBaseUrl);
   if (uri.host != base.host || uri.pathSegments.length != 2) return null;

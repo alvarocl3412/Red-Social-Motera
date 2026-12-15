@@ -1,6 +1,6 @@
-# Rodada API
+# MotoVerse API
 
-API de Rodada, la red social motera. Funciona en **Cloudflare Workers** (plan gratuito) con la base de datos **D1 `rodada`** y los ficheros en **R2**. El login es con Google mediante **Firebase Authentication**.
+API de MotoVerse, la red social motera. Funciona en **Cloudflare Workers** (plan gratuito) con la base de datos **D1 `rodada`** y los ficheros en **R2**. El login es con Google mediante **Firebase Authentication**.
 
 - 102 endpoints de las 3 entregas, documentados en Swagger.
 - Seguridad: HTTPS, Firebase App Check, límites de peticiones, token de Firebase, baneos, validación de datos y permisos.

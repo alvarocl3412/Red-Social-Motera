@@ -1,4 +1,4 @@
-# Compila Rodada y la sube a Google Play como borrador. Lo lanza el panel de
+# Compila MotoVerse y la sube a Google Play como borrador. Lo lanza el panel de
 # administración («Actualizar aplicación»); también se puede lanzar a mano
 # desde la pestaña Actions. Los pasos que empiezan por «N ·» son las fases
 # que enseña el panel.
@@ -14,8 +14,8 @@
 # El repositorio es público: los registros se ven, pero los secretos no
 # (GitHub los tapa) y nada de este flujo los escribe.
 
-name: Rodada · compilar y subir a Google Play
-run-name: "Rodada ${{ inputs.version_name }} (${{ inputs.version_code }}) · ${{ inputs.track }} · id:${{ inputs.request_id }}"
+name: MotoVerse · compilar y subir a Google Play
+run-name: "MotoVerse ${{ inputs.version_name }} (${{ inputs.version_code }}) · ${{ inputs.track }} · id:${{ inputs.request_id }}"
 
 on:
   workflow_dispatch:
@@ -85,7 +85,7 @@ jobs:
         run: |
           # Historial de versiones (para ti), con lo más nuevo arriba
           f=app/CHANGELOG.md
-          [ -f "$f" ] || printf '# Versiones de Rodada\n' > "$f"
+          [ -f "$f" ] || printf '# Versiones de MotoVerse\n' > "$f"
           {
             head -n 1 "$f"
             printf '\n## %s (%s) · %s\n\n' "$VERSION_NAME" "$VERSION_CODE" "$(date -u +%Y-%m-%d)"
@@ -157,7 +157,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/pubspec.yaml app/CHANGELOG.md
-          git commit -m "Rodada $VERSION_NAME ($VERSION_CODE)"
+          git commit -m "MotoVerse $VERSION_NAME ($VERSION_CODE)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 

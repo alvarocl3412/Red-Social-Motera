@@ -230,7 +230,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compartir'));
     await tester.pumpAndSettle();
-    // El texto de la publicación y su enlace para abrirla en Rodada.
+    // El texto de la publicación y su enlace para abrirla en MotoVerse.
     expect(
       sharedText,
       'Vuelta por la costa\n\nhttps://rodada-api.pages.dev/p/p1',

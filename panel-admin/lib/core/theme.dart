@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Colores del panel: oscuro, con el naranja de Rodada como acento.
+/// Colores del panel: oscuro, con el naranja de MotoVerse como acento.
 class PColors {
   static const bg = Color(0xFF0F1115);
   static const sidebar = Color(0xFF14171D);

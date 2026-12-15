@@ -77,7 +77,7 @@ Future<bool> _permission() async {
 
 /// Calendario por defecto del móvil en el que se pueda escribir. Si el
 /// móvil no tiene ninguno (sin cuenta de Google, por ejemplo), se crea uno
-/// local llamado «Rodada».
+/// local llamado «MotoVerse».
 Future<String?> _calendarId() async {
   final r = await _plugin.retrieveCalendars();
   final writable = [
@@ -86,9 +86,9 @@ Future<String?> _calendarId() async {
   ];
   if (writable.isEmpty) {
     final c = await _plugin.createCalendar(
-      'Rodada',
+      'MotoVerse',
       calendarColor: const Color(0xFFFF7A2F),
-      localAccountName: 'Rodada',
+      localAccountName: 'MotoVerse',
     );
     return c.isSuccess ? c.data : null;
   }
@@ -121,7 +121,7 @@ Future<String?> _addEvent(DemoMeetup m, String? oldRef) async {
     description: [
       if (m.description?.trim().isNotEmpty == true) m.description!.trim(),
       if (m.organizer != null) 'Organiza ${m.organizer}.',
-      'Quedada de Rodada.',
+      'Quedada de MotoVerse.',
     ].join('\n\n'),
     reminders: [
       Reminder(minutes: 60 * 24),

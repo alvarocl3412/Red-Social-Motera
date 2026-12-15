@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Rodada "asfalto" background, shown while the app starts -->
+    <!-- MotoVerse "asfalto" background, shown while the app starts -->
     <color name="splash_background">#0F1115</color>
-    <!-- Naranja de Rodada (fondo del icono adaptable) -->
+    <!-- Naranja de MotoVerse (fondo del icono adaptable) -->
     <color name="rodada_orange">#FF7A2F</color>
 </resources>

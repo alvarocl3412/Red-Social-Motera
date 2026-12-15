@@ -24,8 +24,8 @@ const Motorcycle = z
     displacement_cc: z.number().nullable().openapi({ example: 1084 }),
     description: z.string().nullable(),
     is_main: z.boolean(),
-    odometer_km: z.number().openapi({ description: 'Km de la moto: los que puso el usuario + los grabados con Rodada', example: 18300 }),
-    total_km: z.number().openapi({ description: 'Solo los km grabados con Rodada con esta moto' }),
+    odometer_km: z.number().openapi({ description: 'Km de la moto: los que puso el usuario + los grabados con MotoVerse', example: 18300 }),
+    total_km: z.number().openapi({ description: 'Solo los km grabados con MotoVerse con esta moto' }),
     photos: z.array(MotoPhoto),
     created_at: Timestamp,
   })
@@ -160,7 +160,7 @@ app.openapi(
       vals.push(b.is_main ? 1 : 0)
     }
     if (b.odometer_km !== undefined && b.odometer_km !== null) {
-      // Lo que marca ahora el cuentakilómetros menos lo ya grabado con Rodada
+      // Lo que marca ahora el cuentakilómetros menos lo ya grabado con MotoVerse
       sets.push('odometer_base_m = ?')
       vals.push(Math.max(b.odometer_km * 1000 - current.total_distance_m, 0))
     }

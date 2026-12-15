@@ -136,7 +136,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
         context,
         problem == LocationProblem.serviceOff
             ? 'Activa la ubicación del móvil para compartirla.'
-            : 'Da permiso de ubicación a Rodada para compartirla.',
+            : 'Da permiso de ubicación a MotoVerse para compartirla.',
       );
       if (problem != LocationProblem.unavailable) {
         await openLocationSettings(problem);

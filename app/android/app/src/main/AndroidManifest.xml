@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" tools:replace="android:maxSdkVersion" />
 
     <application
-        android:label="Rodada"
+        android:label="MotoVerse"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:requestLegacyExternalStorage="true">
@@ -67,7 +67,7 @@
             <!-- Los enlaces los lee el paquete app_links, no el Navigator -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
-        <!-- AdMob: ID de la app Rodada en la cuenta de AdMob -->
+        <!-- AdMob: ID de la app MotoVerse en la cuenta de AdMob -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3429970981330335~3305323051" />

@@ -100,7 +100,7 @@ async function sendPush(env: Bindings, n: NewNotification) {
       body: JSON.stringify({
         message: {
           token: d.fcm_token,
-          notification: { title: 'Rodada', body },
+          notification: { title: 'MotoVerse', body },
           data: { type: n.type, target_type: n.targetType ?? '', target_id: n.targetId ?? '' },
         },
       }),

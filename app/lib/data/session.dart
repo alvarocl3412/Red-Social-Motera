@@ -25,7 +25,7 @@ class Me {
   /// Foto de perfil (URL firmada) o null.
   final String? avatarUrl;
 
-  /// Administrador de Rodada: ve el panel de moderación.
+  /// Administrador de MotoVerse: ve el panel de moderación.
   final bool isAdmin;
 }
 

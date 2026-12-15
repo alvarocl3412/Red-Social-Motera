@@ -10,13 +10,13 @@ import 'uploads.dart';
 
 /// Resultado de iniciar sesión (con correo y contraseña o con Google).
 enum LoginOutcome {
-  /// La cuenta existe y tiene perfil en Rodada: ir al inicio.
+  /// La cuenta existe y tiene perfil en MotoVerse: ir al inicio.
   ok,
 
   /// Correo o contraseña incorrectos (o la cuenta no existe).
   badCredentials,
 
-  /// La cuenta de Firebase existe pero aún no tiene perfil en Rodada.
+  /// La cuenta de Firebase existe pero aún no tiene perfil en MotoVerse.
   notRegistered,
 
   /// El usuario cerró la ventana de Google: no se muestra ningún error.
@@ -46,7 +46,7 @@ const _badCredentialsCodes = {
 };
 
 /// 1. Firebase Auth comprueba el correo y la contraseña.
-/// 2. La API (GET /v1/me) dice si ya existe el perfil de Rodada.
+/// 2. La API (GET /v1/me) dice si ya existe el perfil de MotoVerse.
 Future<LoginOutcome> signInWithEmail(String email, String password) async {
   try {
     await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -91,7 +91,7 @@ bool _googleReady = false;
 
 /// 1. Google muestra sus cuentas y devuelve un idToken.
 /// 2. Con él se entra en Firebase Auth.
-/// 3. La API (GET /v1/me) dice si ya existe el perfil de Rodada.
+/// 3. La API (GET /v1/me) dice si ya existe el perfil de MotoVerse.
 Future<LoginOutcome> signInWithGoogle() async {
   final google = GoogleSignIn.instance;
   final GoogleSignInAccount account;
