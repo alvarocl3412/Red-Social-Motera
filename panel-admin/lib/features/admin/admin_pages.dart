@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
 import '../../core/log.dart';
@@ -340,7 +341,10 @@ class _ContentRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Semantics(button: true, onTap: onTap, child: _row());
+
+  Widget _row() {
     final it = item;
     return InkWell(
       onTap: onTap,
@@ -430,124 +434,243 @@ class _ContentDetail extends StatefulWidget {
   State<_ContentDetail> createState() => _ContentDetailState();
 }
 
+/// Nombre en castellano de cada columna (las que no estén se muestran tal cual).
+const _labels = {
+  'title': 'Título',
+  'body': 'Texto',
+  'description': 'Descripción',
+  'visibility': 'Visible para',
+  'source': 'Origen',
+  'origin_name': 'Salida',
+  'origin': 'Coordenadas de salida',
+  'destination_name': 'Llegada',
+  'destination': 'Coordenadas de llegada',
+  'waypoints_json': 'Paradas',
+  'distance_m': 'Distancia',
+  'duration_s': 'Duración',
+  'track_key': 'Archivo del trazado',
+  'rating_count': 'Valoraciones',
+  'rating_sum': 'Suma de valoraciones',
+  'place_name': 'Lugar',
+  'place': 'Coordenadas del lugar',
+  'like_count': 'Me gusta',
+  'comment_count': 'Comentarios',
+  'starts_at': 'Fecha y hora',
+  'meeting_point_name': 'Punto de encuentro',
+  'meeting_point': 'Coordenadas del punto',
+  'meeting_point_city': 'Localidad',
+  'meeting_point_province': 'Provincia',
+  'max_attendees': 'Plazas',
+  'status': 'Estado',
+  'going_count': 'Van',
+  'started_at': 'Empezó',
+  'ended_at': 'Terminó',
+  'is_hidden': 'Oculta',
+  'created_at': 'Creada',
+  'updated_at': 'Actualizada',
+  'motorcycle': 'Moto',
+  'route_title': 'Ruta',
+  'club': 'Club',
+  'tags': 'Etiquetas',
+  'used_in_posts': 'Usada en publicaciones',
+  'used_in_meetups': 'Usada en quedadas',
+  'id': 'ID',
+};
+
+/// Columnas que no aportan (o que ya salen de otra forma).
+const _skip = {
+  'user_id', 'organizer_id', 'motorcycle_id', 'route_id', 'club_id',
+  'author_username', 'author_name', 'origin_lat', 'origin_lng',
+  'destination_lat', 'destination_lng', 'place_lat', 'place_lng',
+  'meeting_point_lat', 'meeting_point_lng',
+};
+
+String? _fmtValue(String key, Object? v) {
+  if (v == null || (v is String && v.trim().isEmpty)) return null;
+  if (key.endsWith('_at') && v is num) return fmtDateTime(ts(v)!);
+  return switch (key) {
+    'distance_m' => '${fmtDec((v as num) / 1000, 1)} km',
+    'duration_s' => () {
+      final m = ((v as num) / 60).round();
+      return m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
+    }(),
+    'visibility' => visibilityLabel(v),
+    'source' => switch (v) {
+      'recorded' => 'Grabada con el GPS',
+      'generated' => 'Generada por la app',
+      _ => 'Creada a mano',
+    },
+    'status' => v == 'cancelled' ? 'Cancelada' : 'Programada',
+    'is_hidden' => v == 1 ? 'Sí' : 'No',
+    'tags' => '$v'
+        .replaceAll('mountain_pass', 'puertos de montaña')
+        .replaceAll('curves', 'curvas')
+        .replaceAll('offroad', 'tierra'),
+    'waypoints_json' => () {
+      final s = '$v';
+      if (s == '[]') return null;
+      final names = RegExp(r'"name"\s*:\s*"([^"]*)"').allMatches(s).map((m) => m.group(1)).toList();
+      return names.isEmpty ? s : names.join(' → ');
+    }(),
+    _ => '$v',
+  };
+}
+
 class _ContentDetailState extends State<_ContentDetail> {
   late bool _hidden = widget.item.hidden;
   bool _busy = false;
   bool _changed = false;
+  Map<String, dynamic>? _d;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api
+        .contentDetail(widget.item.kind, widget.item.id)
+        .then((d) => mounted ? setState(() => _d = d) : null)
+        .catchError((Object e) => mounted ? setState(() => _error = e) : null);
+  }
+
+  List<(String, String)> _rows() {
+    final it = widget.item;
+    final d = _d;
+    final j = d == null ? it.j : (d['item'] as Map).cast<String, dynamic>();
+    String coords(String p) {
+      final lat = j['${p}_lat'], lng = j['${p}_lng'];
+      return lat == null ? '' : '${(lat as num).toStringAsFixed(5)}, ${(lng as num).toStringAsFixed(5)}';
+    }
+
+    final all = <String, Object?>{
+      ...j,
+      if (j.containsKey('origin_lat')) 'origin': coords('origin'),
+      if (j.containsKey('destination_lat')) 'destination': coords('destination'),
+      if (j.containsKey('place_lat')) 'place': coords('place'),
+      if (j.containsKey('meeting_point_lat')) 'meeting_point': coords('meeting_point'),
+      if (d != null)
+        for (final k in ['motorcycle', 'route_title', 'club', 'tags', 'used_in_posts', 'used_in_meetups'])
+          if (d.containsKey(k)) k: d[k],
+    };
+    final rows = <(String, String)>[
+      ('Autor', it.authorUsername == null ? it.authorName : '${it.authorName} (@${it.authorUsername})'),
+      if (it.kind == ContentKind.routes && asInt(j['rating_count']) > 0)
+        ('Nota media', '${fmtDec(asInt(j['rating_sum']) / asInt(j['rating_count']), 1)} ★'),
+      if (it.openReports > 0) ('Denuncias pendientes', '${it.openReports}'),
+    ];
+    // Primero las columnas con nombre conocido, en ese orden; luego el resto
+    final keys = [
+      for (final k in _labels.keys) if (all.containsKey(k)) k,
+      for (final k in all.keys) if (!_labels.containsKey(k)) k,
+    ];
+    for (final k in keys) {
+      if (_skip.contains(k)) continue;
+      final v = _fmtValue(k, all[k]);
+      if (v != null && v.isNotEmpty) rows.add((_labels[k] ?? k, v));
+    }
+    return rows;
+  }
+
+  Future<void> _delete() async {
+    final it = widget.item;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('¿Eliminar esta ${it.kind.one}?'),
+        content: Text(
+          '«${it.title.replaceAll('\n', ' ')}» de ${it.authorName} se borrará para siempre, '
+          '${switch (it.kind) {
+            ContentKind.posts => 'con sus fotos, comentarios y me gusta',
+            ContentKind.routes => 'con su trazado y valoraciones. Las publicaciones y quedadas que la usan se quedarán sin ruta',
+            ContentKind.meetups => 'con sus asistentes y comentarios',
+          }}. No se puede deshacer. Si solo quieres que no se vea, usa «Ocultar».',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: PColors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Eliminar para siempre'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    final done = await run(context, 'Eliminar ${it.kind.one}', () => widget.api.deleteContent(it.kind, it.id));
+    if (!mounted) return;
+    if (done) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _busy = false);
+    }
+  }
+
+  Widget _list(String title, List items, String Function(Map<String, dynamic>) line) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 14),
+      Text('$title (${items.length}${items.length >= 20 && title.contains('omentario') ? '+' : ''})', style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      for (final r in items)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: SelectableText('• ${line((r as Map).cast<String, dynamic>())}', style: const TextStyle(color: PColors.textSecondary, fontSize: 13)),
+        ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final it = widget.item;
-    final j = it.j;
-    String? date(Object? v) => ts(v) == null ? null : fmtDateTime(ts(v)!);
-    final rows = <(String, String?)>[
-      (
-        'Autor',
-        it.authorUsername == null
-            ? it.authorName
-            : '${it.authorName} (@${it.authorUsername})',
-      ),
-      ('Creada', date(j['created_at'])),
-      ...switch (it.kind) {
-        ContentKind.routes => [
-          ('Descripción', j['description'] as String?),
-          ('Salida', j['origin_name'] as String?),
-          ('Llegada', j['destination_name'] as String?),
-          (
-            'Distancia',
-            j['distance_m'] == null
-                ? null
-                : '${fmtDec(asInt(j['distance_m']) / 1000, 1)} km',
-          ),
-          (
-            'Duración',
-            j['duration_s'] == null
-                ? null
-                : '${(asInt(j['duration_s']) / 60).round()} min',
-          ),
-          ('Visible para', visibilityLabel(j['visibility'])),
-          (
-            'Valoración',
-            asInt(j['rating_count']) == 0
-                ? null
-                : '${fmtDec(asInt(j['rating_sum']) / asInt(j['rating_count']), 1)} ★ (${j['rating_count']} votos)',
-          ),
-        ],
-        ContentKind.posts => [
-          ('Texto', j['body'] as String?),
-          ('Lugar', j['place_name'] as String?),
-          ('Interacción', it.summary),
-        ],
-        ContentKind.meetups => [
-          ('Descripción', j['description'] as String?),
-          ('Fecha', date(j['starts_at'])),
-          (
-            'Punto de encuentro',
-            [
-              j['meeting_point_name'],
-              j['meeting_point_city'],
-              j['meeting_point_province'],
-            ].whereType<String>().join(', '),
-          ),
-          (
-            'Asistentes',
-            '${asInt(j['going_count'])}${j['max_attendees'] == null ? '' : ' de ${j['max_attendees']}'}',
-          ),
-          (
-            'Estado',
-            j['status'] == 'cancelled'
-                ? 'Cancelada'
-                : j['ended_at'] != null
-                ? 'Terminada'
-                : j['started_at'] != null
-                ? 'En curso'
-                : 'Programada',
-          ),
-          ('Visible para', visibilityLabel(j['visibility'])),
-        ],
-      },
-      (
-        'Denuncias pendientes',
-        it.openReports == 0 ? null : '${it.openReports}',
-      ),
-      ('ID', it.id),
-    ];
+    final d = _d;
     return AlertDialog(
       title: Row(
         children: [
-          Expanded(
-            child: Text(
-              it.title.replaceAll('\n', ' '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Expanded(child: Text(it.title.replaceAll('\n', ' '), maxLines: 2, overflow: TextOverflow.ellipsis)),
           if (_hidden) const Tag('Oculta', PColors.textMuted),
         ],
       ),
       content: SizedBox(
-        width: 560,
+        width: 640,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final r in rows)
-                if (r.$2 != null && r.$2!.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: 170, child: Text(r.$1, style: muted)),
-                        Expanded(child: SelectableText(r.$2!)),
-                      ],
-                    ),
+              if (_error != null) Notice(message: 'No se han podido cargar todos los datos: $_error'),
+              if (d == null && _error == null) const LinearProgressIndicator(),
+              for (final r in _rows())
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 190, child: Text(r.$1, style: muted)),
+                      Expanded(child: SelectableText(r.$2)),
+                    ],
                   ),
+                ),
+              if (d?['photos'] is List && (d!['photos'] as List).isNotEmpty)
+                _list('Fotos', d['photos'] as List, (p) => '${p['r2_key']}${p['width'] == null ? '' : ' (${p['width']}×${p['height']})'}'),
+              if (d?['attendees'] is List && (d!['attendees'] as List).isNotEmpty)
+                _list('Apuntados', d['attendees'] as List, (a) => '${a['display_name']} (@${a['username']}) · ${switch (a['response']) {
+                  'going' => 'va',
+                  'maybe' => 'quizá',
+                  _ => 'no va',
+                }}'),
+              if (d?['comments'] is List && (d!['comments'] as List).isNotEmpty)
+                _list('Últimos comentarios', d['comments'] as List, (c) => '@${c['username'] ?? '—'}: ${c['body']}${c['is_hidden'] == 1 ? ' (oculto)' : ''}'),
             ],
           ),
         ),
       ),
       actions: [
+        TextButton.icon(
+          onPressed: _busy ? null : _delete,
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: const Text('Eliminar'),
+          style: TextButton.styleFrom(foregroundColor: PColors.red),
+        ),
         OutlinedButton.icon(
           onPressed: _busy
               ? null
@@ -555,9 +678,7 @@ class _ContentDetailState extends State<_ContentDetail> {
                   setState(() => _busy = true);
                   final ok = await run(
                     context,
-                    _hidden
-                        ? 'Mostrar ${it.kind.one}'
-                        : 'Ocultar ${it.kind.one}',
+                    _hidden ? 'Mostrar ${it.kind.one}' : 'Ocultar ${it.kind.one}',
                     () => widget.api.setHidden(it.kind.api, it.id, !_hidden),
                   );
                   if (!mounted) return;
@@ -569,19 +690,11 @@ class _ContentDetailState extends State<_ContentDetail> {
                     }
                   });
                 },
-          icon: Icon(
-            _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            size: 18,
-          ),
+          icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
           label: Text(_hidden ? 'Volver a mostrar' : 'Ocultar'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _hidden ? PColors.green : PColors.red,
-          ),
+          style: OutlinedButton.styleFrom(foregroundColor: _hidden ? PColors.green : PColors.yellow),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _changed),
-          child: const Text('Cerrar'),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context, _changed), child: const Text('Cerrar')),
       ],
     );
   }
@@ -1040,6 +1153,216 @@ class _SuggestionsPageState extends State<SuggestionsPage>
               : 'No hay sugerencias aquí.',
         ),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Eliminar un usuario
+// ---------------------------------------------------------------------------
+
+/// Pide escribir el @usuario y borra la cuenta con todo su contenido.
+Future<bool> confirmDeleteUser(
+  BuildContext context,
+  AdminApi api, {
+  required String userId,
+  required String name,
+  required String username,
+}) async {
+  final typed = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setD) => AlertDialog(
+        title: Text('Eliminar la cuenta de $name'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Se borrarán para siempre su perfil, publicaciones, fotos, rutas, '
+                'salidas grabadas, quedadas, mensajes y motos, y su cuenta de '
+                'Google/correo en Firebase. No se puede deshacer.\n\n'
+                'Podría volver a registrarse. Si lo que quieres es echarle, usa '
+                '«Suspender».',
+                style: muted,
+              ),
+              const SizedBox(height: 16),
+              Text('Escribe @$username para confirmar:'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: typed,
+                autofocus: true,
+                onChanged: (_) => setD(() {}),
+                decoration: InputDecoration(hintText: '@$username'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: PColors.red),
+            onPressed: typed.text.trim().replaceFirst('@', '') == username ? () => Navigator.pop(c, true) : null,
+            child: const Text('Eliminar cuenta'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  var firebase = true;
+  final done = await run(context, 'Eliminar la cuenta de $name', () async {
+    firebase = await api.deleteUser(userId);
+    return null;
+  });
+  if (done && !firebase && context.mounted) {
+    snack(context, 'Cuenta borrada en Rodada, pero no se pudo borrar en Firebase. Bórrala a mano en la consola de Firebase → Authentication.');
+  }
+  return done;
+}
+
+// ---------------------------------------------------------------------------
+// Ajustes: avisos por correo
+// ---------------------------------------------------------------------------
+
+class EmailSettingsCard extends StatefulWidget {
+  const EmailSettingsCard({super.key, required this.api});
+  final AdminApi api;
+  @override
+  State<EmailSettingsCard> createState() => _EmailSettingsCardState();
+}
+
+class _EmailSettingsCardState extends State<EmailSettingsCard> {
+  final _to = TextEditingController();
+  final _key = TextEditingController();
+  EmailSettings? _s;
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _to.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final s = await widget.api.emailSettings();
+      if (!mounted) return;
+      setState(() {
+        _s = s;
+        _error = null;
+        _to.text = s.emailTo ?? '';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final key = _key.text.trim();
+    final ok = await run(
+      context,
+      'Guardar avisos por correo',
+      () => widget.api.saveEmailSettings(emailTo: _to.text.trim(), resendKey: key.isEmpty ? null : key),
+    );
+    if (ok) _key.clear();
+    await _load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    return PCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.mail_outline, color: PColors.accent, size: 20),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Avisos por correo', style: h2)),
+              TextButton.icon(
+                onPressed: () => launchUrl(Uri.parse('https://resend.com/api-keys')),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: const Text('Abrir Resend'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Cada sugerencia que envíe un usuario te llegará también por correo. '
+            'Se envía con Resend (gratis hasta 3.000 al mes): crea una cuenta con '
+            'tu correo, pulsa «Create API key» y pega aquí la clave (empieza por re_). '
+            'Sin dominio propio, Resend solo deja enviar al correo con el que te registraste.',
+            style: muted,
+          ),
+          const SizedBox(height: 16),
+          if (_error != null)
+            Notice(message: '$_error', action: 'Reintentar', onAction: _load)
+          else if (s == null)
+            const LinearProgressIndicator()
+          else ...[
+            TextField(
+              controller: _to,
+              decoration: const InputDecoration(labelText: 'Enviar a (tu correo)'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _key,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Clave de Resend',
+                hintText: s.hasKey ? '•••••••• (guardada; escribe para cambiarla)' : 're_…',
+                suffixIcon: s.hasKey ? const Icon(Icons.lock, size: 18, color: PColors.green) : null,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.suggestions,
+              onChanged: _busy
+                  ? null
+                  : (v) async {
+                      await run(context, v ? 'Activar correo de sugerencias' : 'Desactivar correo de sugerencias', () => widget.api.saveEmailSettings(suggestions: v));
+                      _load();
+                    },
+              title: const Text('Avisarme de cada sugerencia nueva'),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy || !s.hasKey || (s.emailTo ?? '').isEmpty
+                      ? null
+                      : () async {
+                          setState(() => _busy = true);
+                          await run(context, 'Correo de prueba enviado', widget.api.testEmail);
+                          if (mounted) setState(() => _busy = false);
+                        },
+                  icon: const Icon(Icons.send_outlined, size: 18),
+                  label: const Text('Enviar prueba'),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(onPressed: _busy ? null : _save, child: const Text('Guardar')),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

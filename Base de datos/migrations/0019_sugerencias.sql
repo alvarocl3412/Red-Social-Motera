@@ -12,3 +12,11 @@ CREATE TABLE suggestions (
 );
 CREATE INDEX idx_suggestions_created ON suggestions(created_at DESC);
 CREATE INDEX idx_suggestions_new ON suggestions(created_at) WHERE status = 'new';
+
+-- Ajustes del panel de administración (correo de avisos, clave de Resend…).
+-- Solo los lee y escribe la API del panel (/admin/v1), con la clave del panel.
+CREATE TABLE admin_settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+);

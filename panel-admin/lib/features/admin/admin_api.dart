@@ -232,4 +232,50 @@ class AdminApi {
     '/admin/v1/suggestions/$id/status',
     body: {'status': status},
   );
+
+  /// Todos los datos de una ruta, publicación o quedada.
+  Future<Map<String, dynamic>> contentDetail(ContentKind kind, String id) =>
+      api.request('GET', '/admin/v1/content/${kind.api}/$id');
+
+  Future<void> deleteContent(ContentKind kind, String id) =>
+      api.request('DELETE', '/admin/v1/content/${kind.api}/$id');
+
+  /// Borra la cuenta, todo su contenido y su usuario de Firebase.
+  /// Devuelve si también se pudo borrar en Firebase.
+  Future<bool> deleteUser(String id) async {
+    final j = await api.request('DELETE', '/admin/v1/users/$id');
+    return j['firebase_deleted'] == true;
+  }
+
+  Future<EmailSettings> emailSettings() async {
+    final j = await api.request('GET', '/admin/v1/settings/email');
+    return EmailSettings(
+      j['email_to'] as String?,
+      j['has_key'] == true,
+      j['suggestions'] != false,
+    );
+  }
+
+  Future<void> saveEmailSettings({
+    String? emailTo,
+    String? resendKey,
+    bool? suggestions,
+  }) => api.request(
+    'PUT',
+    '/admin/v1/settings/email',
+    body: {
+      'email_to': ?emailTo,
+      'resend_key': ?resendKey,
+      'suggestions': ?suggestions,
+    },
+  );
+
+  Future<void> testEmail() => api.request('POST', '/admin/v1/settings/email/test');
+}
+
+class EmailSettings {
+  const EmailSettings(this.emailTo, this.hasKey, this.suggestions);
+  final String? emailTo;
+  final bool hasKey;
+  final bool suggestions;
 }

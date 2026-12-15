@@ -8,7 +8,7 @@ import '../../core/log.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../admin/admin_api.dart';
-import '../admin/admin_pages.dart' show confirmBan, run;
+import '../admin/admin_pages.dart' show confirmBan, confirmDeleteUser, run;
 import 'users_api.dart';
 
 /// Abre la lista de usuarios de una tarjeta (totales, activos, nuevos…).
@@ -519,6 +519,22 @@ Future<bool> showUserDetail(
               suspended ? 'Quitar suspensión' : 'Borrar última suspensión',
             ),
             style: OutlinedButton.styleFrom(foregroundColor: PColors.green),
+          ),
+        if (admin != null && !u.isAdmin)
+          TextButton.icon(
+            onPressed: () async {
+              final ok = await confirmDeleteUser(
+                c,
+                admin,
+                userId: u.id,
+                name: u.name,
+                username: u.username,
+              );
+              if (ok && c.mounted) Navigator.pop(c, true);
+            },
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Eliminar cuenta'),
+            style: TextButton.styleFrom(foregroundColor: PColors.red),
           ),
         if (u.email != null)
           TextButton.icon(

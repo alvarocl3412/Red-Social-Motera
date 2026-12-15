@@ -6,6 +6,8 @@ import '../../core/log.dart';
 import '../../core/secrets.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../admin/admin_api.dart';
+import '../admin/admin_pages.dart' show EmailSettingsCard;
 import '../admob/admob_api.dart';
 import '../app_data.dart';
 
@@ -225,6 +227,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 16),
+        EmailSettingsCard(api: AdminApi(widget.data.users)),
       ],
     );
   }

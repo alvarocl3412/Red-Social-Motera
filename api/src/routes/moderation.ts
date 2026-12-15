@@ -1,5 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { getUserById } from '../lib/access'
+import { emailSuggestion } from './admin-panel'
 import { badRequest, conflict, notFound } from '../lib/errors'
 import { now, uuidv7 } from '../lib/ids'
 import { decodeCursor, page } from '../lib/pagination'
@@ -100,6 +101,13 @@ app.openapi(
       .prepare('INSERT INTO suggestions (id, user_id, category, body, app_version) VALUES (?, ?, ?, ?, ?)')
       .bind(id, me.id, b.category, b.body, b.app_version ?? null)
       .run()
+    // Aviso por correo al administrador (en segundo plano)
+    const mail = emailSuggestion(c.env, { ...b, user_id: me.id }).catch((e) => console.error('suggestion_email', e))
+    try {
+      c.executionCtx.waitUntil(mail)
+    } catch {
+      await mail
+    }
     return c.json({ id }, 201)
   },
 )

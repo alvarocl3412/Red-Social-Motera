@@ -452,6 +452,264 @@ app.post('/admin/v1/suggestions/:id/status', async (c) => {
   return c.json({ ok: true })
 })
 
+// ---------- Ficha completa y borrado de contenido ----------
+
+/** Todos los datos de una ruta, publicación o quedada, con lo relacionado */
+app.get('/admin/v1/content/:kind/:id', async (c) => {
+  const kind = c.req.param('kind') as keyof typeof CONTENT
+  const k = CONTENT[kind]
+  if (!k) return c.json(err('BAD_KIND', 'Tipo de contenido desconocido.'), 400)
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const row = await db
+    .prepare(
+      `SELECT t.*, u.username AS author_username, u.display_name AS author_name
+         FROM ${k.table} t LEFT JOIN users u ON u.id = t.${k.owner} WHERE t.id = ?`,
+    )
+    .bind(id)
+    .first<Record<string, unknown>>()
+  if (!row) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+  const one = (sql: string) => db.prepare(sql).bind(id)
+  const extra: Record<string, unknown> = {}
+  if (kind === 'posts') {
+    const [photos, comments, moto, route, club] = await db.batch([
+      one('SELECT r2_key, width, height FROM post_photos WHERE post_id = ? ORDER BY position'),
+      one(`SELECT pc.body, pc.created_at, pc.is_hidden, u.username FROM post_comments pc LEFT JOIN users u ON u.id = pc.user_id
+            WHERE pc.post_id = ? ORDER BY pc.created_at DESC LIMIT 20`),
+      one("SELECT brand || ' ' || model AS name FROM motorcycles WHERE id = (SELECT motorcycle_id FROM posts WHERE id = ?)"),
+      one('SELECT title FROM routes WHERE id = (SELECT route_id FROM posts WHERE id = ?)'),
+      one('SELECT name FROM clubs WHERE id = (SELECT club_id FROM posts WHERE id = ?)'),
+    ])
+    extra.photos = photos.results
+    extra.comments = comments.results
+    extra.motorcycle = (moto.results[0] as { name?: string } | undefined)?.name ?? null
+    extra.route_title = (route.results[0] as { title?: string } | undefined)?.title ?? null
+    extra.club = (club.results[0] as { name?: string } | undefined)?.name ?? null
+  } else if (kind === 'routes') {
+    const [moto, posts, meetups, tags] = await db.batch([
+      one("SELECT brand || ' ' || model AS name FROM motorcycles WHERE id = (SELECT motorcycle_id FROM routes WHERE id = ?)"),
+      one('SELECT count(*) AS n FROM posts WHERE route_id = ?'),
+      one('SELECT count(*) AS n FROM meetups WHERE route_id = ?'),
+      one("SELECT group_concat(tag, ', ') AS tags FROM route_tags WHERE route_id = ?"),
+    ])
+    extra.motorcycle = (moto.results[0] as { name?: string } | undefined)?.name ?? null
+    extra.used_in_posts = (posts.results[0] as { n: number }).n
+    extra.used_in_meetups = (meetups.results[0] as { n: number }).n
+    extra.tags = (tags.results[0] as { tags?: string } | undefined)?.tags ?? null
+  } else {
+    const [attendees, comments, route, club] = await db.batch([
+      one(`SELECT u.username, u.display_name, a.response FROM meetup_attendees a JOIN users u ON u.id = a.user_id
+            WHERE a.meetup_id = ? ORDER BY a.updated_at LIMIT 100`),
+      one(`SELECT mc.body, mc.created_at, mc.is_hidden, u.username FROM meetup_comments mc LEFT JOIN users u ON u.id = mc.user_id
+            WHERE mc.meetup_id = ? ORDER BY mc.created_at DESC LIMIT 20`),
+      one('SELECT title FROM routes WHERE id = (SELECT route_id FROM meetups WHERE id = ?)'),
+      one('SELECT name FROM clubs WHERE id = (SELECT club_id FROM meetups WHERE id = ?)'),
+    ])
+    extra.attendees = attendees.results
+    extra.comments = comments.results
+    extra.route_title = (route.results[0] as { title?: string } | undefined)?.title ?? null
+    extra.club = (club.results[0] as { name?: string } | undefined)?.name ?? null
+  }
+  return c.json({ item: row, ...extra })
+})
+
+/** Borrar para siempre una ruta, publicación o quedada (con sus fotos y trazado) */
+app.delete('/admin/v1/content/:kind/:id', async (c) => {
+  const kind = c.req.param('kind')
+  const id = c.req.param('id')
+  const db = c.env.DB
+  if (kind === 'posts') {
+    const post = await db.prepare('SELECT user_id FROM posts WHERE id = ?').bind(id).first<{ user_id: string }>()
+    if (!post) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+    const photos = await db.prepare('SELECT r2_key FROM post_photos WHERE post_id = ?').bind(id).all<{ r2_key: string }>()
+    await db.batch([
+      db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
+      db.prepare('UPDATE users SET posts_count = max(posts_count - 1, 0) WHERE id = ?').bind(post.user_id),
+      db.prepare("DELETE FROM reports WHERE target_type = 'post' AND target_id = ?").bind(id),
+    ])
+    if (photos.results.length) await c.env.MEDIA.delete(photos.results.map((p) => p.r2_key))
+  } else if (kind === 'routes') {
+    const r = await db.prepare('SELECT track_key FROM routes WHERE id = ?').bind(id).first<{ track_key: string | null }>()
+    if (!r) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+    await db.batch([
+      db.prepare('DELETE FROM routes WHERE id = ?').bind(id),
+      db.prepare("DELETE FROM reports WHERE target_type = 'route' AND target_id = ?").bind(id),
+    ])
+    // El trazado de un recorrido guardado (rides) es del recorrido: no se borra
+    if (r.track_key && !(await db.prepare('SELECT 1 FROM rides WHERE track_key = ? LIMIT 1').bind(r.track_key).first()))
+      await c.env.MEDIA.delete(r.track_key)
+  } else if (kind === 'meetups') {
+    const m = await db.prepare('SELECT started_at, ended_at FROM meetups WHERE id = ?').bind(id).first<{ started_at: number | null; ended_at: number | null }>()
+    if (!m) return c.json(err('NOT_FOUND', 'No existe.'), 404)
+    if (m.started_at && !m.ended_at) {
+      // Cierra el directo: desconecta a los que lo siguen
+      try {
+        await c.env.MEETUP_LIVE.get(c.env.MEETUP_LIVE.idFromName(id)).fetch('https://live/end', { method: 'POST' })
+      } catch (e) {
+        console.error('live_end_failed', e)
+      }
+    }
+    await db.batch([
+      db.prepare('DELETE FROM meetups WHERE id = ?').bind(id),
+      db.prepare("DELETE FROM reports WHERE target_type IN ('meetup') AND target_id = ?").bind(id),
+    ])
+  } else {
+    return c.json(err('BAD_KIND', 'Tipo de contenido desconocido.'), 400)
+  }
+  return c.json({ ok: true })
+})
+
+// ---------- Eliminar un usuario ----------
+
+/** Borra la cuenta en Firebase. true si se borró o ya no existía. */
+async function deleteFirebaseUser(env: Bindings, uid: string): Promise<boolean> {
+  if (!env.FCM_SERVICE_ACCOUNT) return false
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT) as { client_email: string; private_key: string; project_id?: string }
+  const project = sa.project_id ?? env.FIREBASE_PROJECT_ID
+  try {
+    const token = await googleAccessToken(sa, 'https://www.googleapis.com/auth/cloud-platform')
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:delete`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: uid }),
+    })
+    if (res.ok) return true
+    const text = await res.text()
+    if (text.includes('USER_NOT_FOUND')) return true
+    console.error('firebase_delete', res.status, text.slice(0, 300))
+    return false
+  } catch (e) {
+    console.error('firebase_delete', e)
+    return false
+  }
+}
+
+/**
+ * Borra la cuenta y todo su contenido (publicaciones, rutas, quedadas, fotos…)
+ * y su usuario de Firebase. Podrá volver a registrarse si quiere.
+ */
+app.delete('/admin/v1/users/:id', async (c) => {
+  const db = c.env.DB
+  const id = c.req.param('id')
+  const u = await db.prepare('SELECT id, firebase_uid, is_admin FROM users WHERE id = ?').bind(id).first<{ id: string; firebase_uid: string; is_admin: number }>()
+  if (!u) return c.json(err('NOT_FOUND', 'Ese usuario no existe.'), 404)
+  if (u.is_admin) return c.json(err('ADMIN_DELETE', 'No se puede eliminar a un administrador desde el panel.'), 400)
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE users SET followers_count = max(followers_count - 1, 0)
+         WHERE id IN (SELECT following_id FROM follows WHERE follower_id = ? AND status = 'accepted')`,
+      )
+      .bind(id),
+    db
+      .prepare(
+        `UPDATE users SET following_count = max(following_count - 1, 0)
+         WHERE id IN (SELECT follower_id FROM follows WHERE following_id = ? AND status = 'accepted')`,
+      )
+      .bind(id),
+    db.prepare("DELETE FROM reports WHERE target_type = 'user' AND target_id = ?").bind(id),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(id),
+  ])
+  const firebase = await deleteFirebaseUser(c.env, u.firebase_uid)
+  const cleanup = (async () => {
+    let cursor: string | undefined
+    do {
+      const list = await c.env.MEDIA.list({ prefix: `u/${id}/`, cursor })
+      if (list.objects.length) await c.env.MEDIA.delete(list.objects.map((o) => o.key))
+      cursor = list.truncated ? list.cursor : undefined
+    } while (cursor)
+  })().catch((e) => console.error('r2_cleanup_failed', e))
+  try {
+    c.executionCtx.waitUntil(cleanup)
+  } catch {
+    await cleanup
+  }
+  return c.json({ ok: true, firebase_deleted: firebase })
+})
+
+// ---------- Avisos por correo (Resend) ----------
+
+async function getSetting(db: D1Database, key: string) {
+  return (await db.prepare('SELECT value FROM admin_settings WHERE key = ?').bind(key).first<{ value: string }>())?.value ?? null
+}
+
+/** Envía un correo con Resend si el panel lo tiene configurado. */
+export async function sendAdminEmail(env: Bindings, subject: string, text: string): Promise<string | null> {
+  const [to, key] = await Promise.all([getSetting(env.DB, 'email_to'), getSetting(env.DB, 'resend_key')])
+  if (!to || !key) return 'Falta configurar el correo en el panel (Ajustes).'
+  const from = (await getSetting(env.DB, 'email_from')) || 'Rodada <onboarding@resend.dev>'
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject, text }),
+  })
+  if (res.ok) return null
+  const body = await res.text()
+  console.error('resend', res.status, body.slice(0, 300))
+  try {
+    return `Resend respondió ${res.status}: ${(JSON.parse(body) as { message?: string }).message ?? body.slice(0, 200)}`
+  } catch {
+    return `Resend respondió ${res.status}.`
+  }
+}
+
+app.get('/admin/v1/settings/email', async (c) => {
+  const db = c.env.DB
+  const [to, key, notify] = await Promise.all([getSetting(db, 'email_to'), getSetting(db, 'resend_key'), getSetting(db, 'email_suggestions')])
+  return c.json({ email_to: to, has_key: !!key, suggestions: notify !== '0' })
+})
+
+app.put('/admin/v1/settings/email', async (c) => {
+  const b = await c.req
+    .json<{ email_to?: string | null; resend_key?: string | null; suggestions?: boolean }>()
+    .catch(() => ({}) as { email_to?: string | null; resend_key?: string | null; suggestions?: boolean })
+  const db = c.env.DB
+  const stmts = []
+  if (b.email_to !== undefined) {
+    const to = (b.email_to ?? '').trim()
+    if (to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return c.json(err('BAD_EMAIL', 'Ese correo no parece válido.'), 400)
+    stmts.push(
+      to
+        ? db.prepare('INSERT OR REPLACE INTO admin_settings (key, value) VALUES (?, ?)').bind('email_to', to)
+        : db.prepare("DELETE FROM admin_settings WHERE key = 'email_to'"),
+    )
+  }
+  if (b.resend_key !== undefined) {
+    const k = (b.resend_key ?? '').trim()
+    if (k && !k.startsWith('re_')) return c.json(err('BAD_KEY', 'La clave de Resend empieza por «re_».'), 400)
+    stmts.push(
+      k
+        ? db.prepare('INSERT OR REPLACE INTO admin_settings (key, value) VALUES (?, ?)').bind('resend_key', k)
+        : db.prepare("DELETE FROM admin_settings WHERE key = 'resend_key'"),
+    )
+  }
+  if (b.suggestions !== undefined) {
+    stmts.push(db.prepare('INSERT OR REPLACE INTO admin_settings (key, value) VALUES (?, ?)').bind('email_suggestions', b.suggestions ? '1' : '0'))
+  }
+  if (stmts.length) await db.batch(stmts)
+  return c.json({ ok: true })
+})
+
+app.post('/admin/v1/settings/email/test', async (c) => {
+  const e = await sendAdminEmail(c.env, 'Rodada · correo de prueba', 'Si lees esto, los avisos del panel de administración ya te llegan por correo.')
+  if (e) return c.json(err('EMAIL_FAILED', e), 400)
+  return c.json({ ok: true })
+})
+
+/** Aviso por correo de una sugerencia nueva (si está activado) */
+export async function emailSuggestion(env: Bindings, s: { category: string; body: string; app_version?: string | null; user_id: string }) {
+  if ((await getSetting(env.DB, 'email_suggestions')) === '0') return
+  const u = await env.DB.prepare('SELECT username, display_name FROM users WHERE id = ?').bind(s.user_id).first<{ username: string; display_name: string }>()
+  const label = s.category === 'bug' ? 'Fallo' : s.category === 'other' ? 'Otro' : 'Idea'
+  const who = u ? `${u.display_name} (@${u.username})` : 'Usuario'
+  const e = await sendAdminEmail(
+    env,
+    `Rodada · ${label}: ${s.body.replace(/\s+/g, ' ').slice(0, 60)}`,
+    `${label} enviada por ${who}${s.app_version ? ` desde la app ${s.app_version}` : ''}:\n\n${s.body}\n\nPuedes verla y marcarla como leída en el panel → Administrador → Sugerencias.`,
+  )
+  if (e) console.error('suggestion_email', e)
+}
+
 export default app
 
 /** Cron diario: guarda la foto de usuarios del día anterior (UTC). */
