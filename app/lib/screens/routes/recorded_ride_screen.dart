@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/gpx.dart';
 import '../../data/feed_service.dart' show monthsShort, weekdaysShort;
 import '../../data/ride_recorder.dart';
 import '../../data/rides_service.dart';
@@ -97,6 +98,26 @@ class _RecordedRideScreenState extends State<RecordedRideScreen> {
     }
   }
 
+  bool _exporting = false;
+
+  /// Comparte el trazado grabado (todas las etapas) como fichero .gpx.
+  Future<void> _exportGpx(String title) async {
+    if (_exporting || _segments.isEmpty) return;
+    setState(() => _exporting = true);
+    try {
+      await exportGpx(
+        title: title,
+        segments: [for (final s in _segments) s.points],
+      );
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, errorText(e, 'No se ha podido exportar.'));
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   Future<void> _delete() async {
     final ok = await confirmAction(
       context,
@@ -137,6 +158,12 @@ class _RecordedRideScreenState extends State<RecordedRideScreen> {
         title: title,
         subtitle: subtitle,
         actions: [
+          if (_segments.isNotEmpty)
+            IconButton(
+              tooltip: 'Exportar GPX',
+              onPressed: _exporting ? null : () => _exportGpx(title),
+              icon: const Icon(Icons.file_download_outlined),
+            ),
           IconButton(
             tooltip: 'Borrar',
             onPressed: _deleting ? null : _delete,

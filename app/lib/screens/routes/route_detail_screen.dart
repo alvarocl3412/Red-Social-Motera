@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/api_client.dart';
+import '../../data/gpx.dart';
 import '../../data/ride_recorder.dart';
 import '../../data/rides_service.dart';
 import '../../data/routes_service.dart';
@@ -67,6 +68,33 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       routeLink(r.id),
       if (maps != null) ...['', 'En Google Maps:', maps],
     ].join('\n');
+  }
+
+  bool _exporting = false;
+
+  /// Descarga el trazado y lo comparte como fichero .gpx (para el GPS de la
+  /// moto u otras apps). Sin trazado, salida, pasos y llegada.
+  Future<void> _exportGpx() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    final r = _r;
+    try {
+      final url = r.trackUrl;
+      final segments = url == null
+          ? const <List<LatLng>>[]
+          : await MyRidesApi.track(url);
+      await exportGpx(
+        title: r.title,
+        segments: segments,
+        routePoints: r.straightLine,
+      );
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, errorText(e, 'No se ha podido exportar.'));
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   Future<void> _delete() async {
@@ -171,12 +199,21 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final source = switch (r.source) {
       'recorded' => 'Grabada',
       'generated' => 'Generada',
+      'manual' => 'Importada',
       _ => 'Ruta',
     };
     return Scaffold(
       appBar: RHeader(
         title: r.title,
         actions: [
+          IconButton(
+            tooltip: 'Exportar GPX',
+            onPressed: _exporting ? null : _exportGpx,
+            icon: const Icon(
+              Icons.file_download_outlined,
+              color: AppColors.textPrimary,
+            ),
+          ),
           if (_mine)
             IconButton(
               tooltip: 'Compartir',

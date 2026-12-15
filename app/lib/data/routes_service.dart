@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'api_client.dart';
 import 'session.dart';
 import 'feed_service.dart' show contentChanged, parseApiDate;
+import 'gpx.dart';
 import 'posts_service.dart' show Paged;
 import 'rides_service.dart' show RidesApi;
 import 'stories_service.dart' show StoryAuthor;
@@ -281,6 +282,36 @@ class RoutesApi {
       (r) async => GeneratedRoute.fromJson(
         await ApiClient.instance.post('/v1/routes/generate', r.toJson()),
       );
+
+  /// Guarda un GPX importado como ruta mía (source «manual»: la marca la
+  /// app como «Importada»). Devuelve su id.
+  static Future<String> Function(
+    GpxTrack track, {
+    required String title,
+    required String visibility,
+  })
+  saveImported = (t, {required title, required visibility}) async {
+    final key = await RidesApi.uploadTrack([
+      for (final s in t.segments)
+        [
+          for (final p in s) [p.longitude, p.latitude],
+        ],
+    ]);
+    final pts = t.points;
+    Map<String, double> at(LatLng p) => {'lat': p.latitude, 'lng': p.longitude};
+    final res = await ApiClient.instance.post('/v1/routes', {
+      'title': title,
+      'source': 'manual',
+      'visibility': visibility,
+      'origin': at(pts.first),
+      'destination': at(pts.last),
+      'distance_m': (t.distanceKm * 1000).round(),
+      if (t.durationS != null) 'duration_s': t.durationS,
+      'track_key': key,
+    });
+    contentChanged.value++;
+    return '${res['id']}';
+  };
 
   /// Guarda la ruta generada (con su trazado) y devuelve su id.
   static Future<String> Function(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/demo.dart' show RouteKind;
+import '../../data/gpx.dart';
 import '../../data/feed_service.dart'
     show contentChanged, monthsShort, weekdaysShort;
 import '../../data/ride_recorder.dart' show dayColor;
@@ -112,13 +113,15 @@ class _MyRoutesViewState extends State<MyRoutesView>
     'Viajes',
     'Publicadas',
     'Generadas',
+    'Importadas',
   ];
 
   List<SavedRideInfo>? _rides;
   List<SavedTrip>? _trips;
 
-  /// Rutas guardadas desde el generador. Las publicadas desde un recorrido
-  /// ya salen como ese recorrido, así que no se repiten.
+  /// Rutas guardadas desde el generador o importadas de un GPX. Las
+  /// publicadas desde un recorrido ya salen como ese recorrido, así que no se
+  /// repiten.
   List<PublicRoute> _routes = const [];
   String? _error;
   int _token = 0;
@@ -159,7 +162,7 @@ class _MyRoutesViewState extends State<MyRoutesView>
         _trips = r[1] as List<SavedTrip>;
         _routes = [
           for (final x in r[2] as List<PublicRoute>)
-            if (x.source == 'generated') x,
+            if (x.source == 'generated' || x.source == 'manual') x,
         ];
       });
     } catch (e) {
@@ -188,11 +191,101 @@ class _MyRoutesViewState extends State<MyRoutesView>
         for (final t in trips)
           if (_filter != 3 || publishedTrips.contains(t.id))
             _Item.trip(t, published: publishedTrips.contains(t.id)),
-      if (_filter == 0 || _filter == 4)
-        for (final r in _routes) _Item.route(r),
+      for (final r in _routes)
+        if (_filter == 0 ||
+            (_filter == 4 && r.source == 'generated') ||
+            (_filter == 5 && r.source == 'manual'))
+          _Item.route(r),
     ];
     items.sort((a, b) => b.date.compareTo(a.date));
     return items;
+  }
+
+  bool _importing = false;
+
+  /// Elige un .gpx del móvil, pregunta el nombre y lo guarda como ruta mía.
+  Future<void> _importGpx() async {
+    if (_importing) return;
+    final GpxTrack? track;
+    try {
+      track = await pickAndReadGpx();
+    } catch (e) {
+      if (mounted) showSnack(context, gpxErrorText(e));
+      return;
+    }
+    if (track == null || !mounted) return;
+    final name = TextEditingController(text: track.name ?? 'Ruta importada');
+    var visibility = 'private';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          backgroundColor: RColors.sheet,
+          title: Text(
+            'Importar ruta',
+            style: bodyStyle(ctx, 18, weight: FontWeight.w600),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_km(track!.distanceKm)} km · ${track.pointCount} puntos',
+                style: bodyStyle(ctx, 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: name,
+                maxLength: 100,
+                decoration: rInput(ctx, 'Nombre de la ruta'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: visibility == 'public',
+                onChanged: (v) =>
+                    set(() => visibility = v ? 'public' : 'private'),
+                activeTrackColor: AppColors.accent,
+                title: Text('Pública', style: bodyStyle(ctx, 15)),
+                subtitle: Text(
+                  visibility == 'public'
+                      ? 'Sale en Descubrir para todos'
+                      : 'Solo la ves tú',
+                  style: bodyStyle(ctx, 13, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Importar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final title = name.text.trim();
+    name.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _importing = true);
+    try {
+      await RoutesApi.saveImported(
+        track,
+        title: title.isEmpty ? 'Ruta importada' : title,
+        visibility: visibility,
+      );
+      if (!mounted) return;
+      setState(() => _filter = 5);
+      showSnack(context, 'Ruta importada');
+    } catch (e) {
+      if (mounted) showSnack(context, gpxErrorText(e));
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
   }
 
   Future<void> _open(_Item item) async {
@@ -285,7 +378,20 @@ class _MyRoutesViewState extends State<MyRoutesView>
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _importing ? null : _importGpx,
+                  icon: _importing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload_file_outlined, size: 18),
+                  label: const Text('Importar GPX'),
+                ),
+              ),
               if (items.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 40),
@@ -298,6 +404,8 @@ class _MyRoutesViewState extends State<MyRoutesView>
                         ? 'Graba una ruta con el botón naranja o guarda una del generador: aparecerá aquí.'
                         : _filter == 4
                         ? 'Genera una ruta y pulsa «Guardar ruta».'
+                        : _filter == 5
+                        ? 'Pulsa «Importar GPX» y elige un fichero .gpx.'
                         : null,
                   ),
                 ),
@@ -508,7 +616,14 @@ class _RouteTile extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    KindTag.of(RouteKind.generated),
+                    if (r.source == 'manual')
+                      const KindTag(
+                        'IMPORTADA',
+                        bg: Color(0xFF22262D),
+                        fg: AppColors.textPrimary,
+                      )
+                    else
+                      KindTag.of(RouteKind.generated),
                     Text(
                       _date(r.createdAt),
                       style: bodyStyle(context, 12, color: AppColors.textMuted),
