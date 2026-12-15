@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rodada-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Sin URL workers.dev (llevaría «autogastos»): la URL pública es https://rodada-api.pages.dev
+  // (proyecto Pages en ..\pages-proxy que reenvía todo a este Worker)
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Base de datos D1 ya creada en Cloudflare (Europa Occidental)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rodada",
+      "database_id": "b687982d-6014-4595-9fa4-b6b89fdaff60",
+      "migrations_dir": "../Base de datos/migrations"
+    }
+  ],
+
+  // Fotos, vídeos y trazados GPS (bucket rodada-media, creado el 2026-12-10).
+  // Las subidas firmadas usan los secretos R2_ACCOUNT_ID, R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY.
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "rodada-media" }
+  ],
+
+  // Límites de peticiones (por ubicación de Cloudflare)
+  "ratelimits": [
+    { "name": "RL_IP",    "namespace_id": "4101", "simple": { "limit": 200, "period": 60 } },
+    { "name": "RL_USER",  "namespace_id": "4102", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_WRITE", "namespace_id": "4103", "simple": { "limit": 10,  "period": 60 } }
+  ],
+
+  // Limpieza diaria a las 03:30 UTC: historias caducadas, notificaciones de más de 90 días
+  "triggers": { "crons": ["30 3 * * *"] },
+
+  // Valores no secretos. Los secretos van con `npx wrangler secret put NOMBRE`
+  // (ver README). En local se sobrescriben con .dev.vars
+  "vars": {
+    "FIREBASE_PROJECT_ID": "rodada-moto",
+    "FIREBASE_PROJECT_NUMBER": "49235075013",
+    "APP_CHECK_REQUIRED": "true",
+    "SWAGGER_ENABLED": "false",
+    "DEV_AUTH": "false",
+    "RATE_LIMIT_ENABLED": "true",
+    "R2_BUCKET_NAME": "rodada-media"
+  }
+}

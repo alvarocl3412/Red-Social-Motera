@@ -1,0 +1,31 @@
+import type { UserRow } from './lib/types'
+
+export type Bindings = {
+  DB: D1Database
+  MEDIA: R2Bucket
+  RL_IP?: RateLimit
+  RL_USER?: RateLimit
+  RL_WRITE?: RateLimit
+
+  FIREBASE_PROJECT_ID: string
+  FIREBASE_PROJECT_NUMBER: string
+  APP_CHECK_REQUIRED: string
+  SWAGGER_ENABLED: string
+  DEV_AUTH: string
+  RATE_LIMIT_ENABLED?: string
+
+  R2_BUCKET_NAME: string
+  R2_ACCOUNT_ID?: string
+  R2_ACCESS_KEY_ID?: string
+  R2_SECRET_ACCESS_KEY?: string
+
+  ORS_API_KEY?: string
+  FCM_SERVICE_ACCOUNT?: string
+}
+
+export type Variables = {
+  firebaseUid: string
+  user: UserRow
+}
+
+export type AppEnv = { Bindings: Bindings; Variables: Variables }

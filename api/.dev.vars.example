@@ -1,0 +1,17 @@
+# Copia este fichero como .dev.vars para probar en local (no se sube a git).
+# Con DEV_AUTH=true puedes usar en Swagger el token "dev:<cualquier-uid>"
+# en lugar de un token real de Firebase. NUNCA lo actives en producción.
+DEV_AUTH=true
+APP_CHECK_REQUIRED=false
+SWAGGER_ENABLED=true
+# Desactiva los límites de peticiones solo para el script de pruebas (scripts/smoke-test.mjs)
+RATE_LIMIT_ENABLED=false
+FIREBASE_PROJECT_ID=rodada-dev
+FIREBASE_PROJECT_NUMBER=0
+
+# Opcionales en local (sin ellos, las subidas usan /dev-media):
+# R2_ACCOUNT_ID=
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# ORS_API_KEY=
+# FCM_SERVICE_ACCOUNT={"client_email":"...","private_key":"..."}
