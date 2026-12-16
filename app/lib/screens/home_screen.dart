@@ -20,7 +20,7 @@ class HomeScreen extends StatelessWidget {
               const RodadaLogo(size: 96, radius: 24, iconSize: 56),
               const SizedBox(height: 24),
               Text(
-                'RODADA',
+                'MOTOVERSE',
                 style: textTheme.displaySmall?.copyWith(letterSpacing: 4),
               ),
               const SizedBox(height: 8),

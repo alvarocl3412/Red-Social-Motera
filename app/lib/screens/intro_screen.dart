@@ -231,7 +231,7 @@ class _IntroScreenState extends State<IntroScreen>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'RODADA',
+                      'MOTOVERSE',
                       style: textTheme.displaySmall?.copyWith(
                         fontSize: 44,
                         fontWeight: FontWeight.w700,

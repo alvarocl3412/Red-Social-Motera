@@ -182,7 +182,7 @@ ${d.image ? `<meta property="og:image" content="${esc(d.image)}">\n<meta name="t
 </head>
 <body>
 <main>
-  <div class="brand">RODADA</div>
+  <div class="brand">MOTOVERSE</div>
   <div class="card">
     ${d.image ? `<img src="${esc(d.image)}" alt="">` : ''}
     <div class="body">

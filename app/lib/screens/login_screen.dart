@@ -301,7 +301,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const RodadaLogo(size: 36, radius: 10, iconSize: 22),
         const SizedBox(width: 10),
         Text(
-          'RODADA',
+          'MOTOVERSE',
           style: textTheme.bodySmall?.copyWith(
             fontSize: 12,
             fontWeight: FontWeight.w700,

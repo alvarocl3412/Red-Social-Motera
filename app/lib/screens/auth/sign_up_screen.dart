@@ -147,7 +147,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       const RodadaLogo(size: 36, radius: 10, iconSize: 22),
                       const SizedBox(width: 10),
                       Text(
-                        'ÚNETE A LA RODADA',
+                        'ÚNETE A MOTOVERSE',
                         style: bodyStyle(
                           context,
                           12,

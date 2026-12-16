@@ -38,7 +38,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_app());
     expect(find.byType(IntroScreen), findsOneWidget);
-    expect(find.text('RODADA'), findsOneWidget);
+    expect(find.text('MOTOVERSE'), findsOneWidget);
     expect(find.text('La red social de los moteros'), findsOneWidget);
 
     await tester.runAsync(
