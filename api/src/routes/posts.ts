@@ -149,7 +149,7 @@ app.openapi(
     method: 'post',
     path: '/v1/posts',
     tags: ['Publicaciones'],
-    summary: 'Crear una publicación (solo fotos, de 1 a 10)',
+    summary: 'Crear una publicación (texto y/o de 1 a 10 fotos; lugar opcional)',
     security: auth,
     request: { body: body(CreatePostBody) },
     responses: { 201: json(Post, 'Publicación creada'), ...errors },
@@ -158,6 +158,8 @@ app.openapi(
     const me = c.get('user')
     const b = c.req.valid('json')
     const db = c.env.DB
+    if (b.photos.length === 0 && !b.body?.trim())
+      throw badRequest('EMPTY_POST', 'Escribe una descripción o añade al menos una foto.')
     const keys = new Set(b.photos.map((p) => p.key))
     if (keys.size !== b.photos.length) throw badRequest('DUPLICATED_PHOTO', 'Hay fotos repetidas.')
     for (const p of b.photos) await assertOwnMedia(c.env, me.id, p.key, ['post_photo'])

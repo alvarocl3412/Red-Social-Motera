@@ -49,7 +49,8 @@ Future<LocationResult> currentLocation({Duration? maxAge, int wait = 8}) async {
     if (maxAge != null) {
       try {
         final last = await Geolocator.getLastKnownPosition();
-        if (last != null && DateTime.now().difference(last.timestamp) < maxAge) {
+        if (last != null &&
+            DateTime.now().difference(last.timestamp) < maxAge) {
           return LocationResult.ok(LatLng(last.latitude, last.longitude));
         }
       } catch (_) {}

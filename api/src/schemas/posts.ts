@@ -34,7 +34,7 @@ export const PhotoInput = z.object({
 export const CreatePostBody = z
   .object({
     body: z.string().max(2200).nullish().openapi({ example: 'Subiendo el puerto de Navacerrada' }),
-    photos: z.array(PhotoInput).min(1).max(10).openapi({ description: 'De 1 a 10 fotos subidas con /v1/uploads (purpose post_photo)' }),
+    photos: z.array(PhotoInput).max(10).default([]).openapi({ description: 'De 0 a 10 fotos subidas con /v1/uploads (purpose post_photo). Sin fotos, el texto es obligatorio.' }),
     motorcycle_id: Id.nullish(),
     route_id: Id.nullish(),
     club_id: Id.nullish().openapi({ description: 'Publicar en el muro de un club del que soy miembro' }),

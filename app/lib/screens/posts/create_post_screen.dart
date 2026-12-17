@@ -5,15 +5,24 @@ import '../../data/posts_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui.dart';
 
-/// 2b · Nueva publicación: texto y lugar opcional. Las fotos llegarán cuando
-/// exista el almacenamiento de fotos (R2).
+/// 2b · Nueva publicación: basta con la descripción; foto y lugar son
+/// opcionales. Las fotos llegarán cuando exista el almacenamiento (R2).
 ///
 /// Al publicar, devuelve la publicación creada.
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key, this.route, this.clubId, this.clubName});
+  const CreatePostScreen({
+    super.key,
+    this.route,
+    this.routeId,
+    this.clubId,
+    this.clubName,
+  });
 
-  /// Ruta ya adjunta (al venir de «Publicar» tras grabar). Aún no se envía.
+  /// Ruta ya adjunta (al venir de «Publicar» tras grabar): texto a mostrar.
   final String? route;
+
+  /// Id de la ruta publicada, para enlazarla con la publicación.
+  final String? routeId;
 
   /// Publicar en el muro de este club.
   final String? clubId;
@@ -43,13 +52,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   Future<void> _publish() async {
     final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_sending) return;
+    if (text.isEmpty) {
+      showSnack(context, 'Escribe una descripción para poder publicar.');
+      return;
+    }
     setState(() => _sending = true);
     try {
       final post = await PostsApi.create(
         text: text,
         placeName: _place.text.trim(),
         clubId: widget.clubId,
+        routeId: widget.routeId,
       );
       contentChanged.value++;
       if (!mounted) return;
@@ -67,7 +81,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canPublish = _text.text.trim().isNotEmpty && !_sending;
+    // El botón se ve apagado sin descripción, pero al tocarlo explica qué
+    // falta (antes no hacía nada y no se sabía por qué).
+    final ready = _text.text.trim().isNotEmpty && !_sending;
     return Scaffold(
       appBar: RHeader(
         title: 'Nueva publicación',
@@ -75,9 +91,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: FilledButton(
-              onPressed: canPublish ? _publish : null,
+              onPressed: _sending ? null : _publish,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
+                backgroundColor: ready ? AppColors.accent : RColors.disabled,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: RColors.disabled,
                 shape: const StadiumBorder(),
@@ -109,6 +125,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
+              if (widget.route != null) ...[
+                InfoNote(
+                  icon: Icons.route_outlined,
+                  text: 'Ruta adjunta: ${widget.route}',
+                ),
+                const SizedBox(height: 12),
+              ],
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () => showSnack(context, 'Las fotos llegarán pronto.'),
@@ -129,7 +152,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Añadir fotos (llegarán pronto)',
+                        'Añadir fotos (opcional, llegarán pronto)',
                         style: bodyStyle(
                           context,
                           13.5,
@@ -147,7 +170,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 maxLines: 10,
                 maxLength: 2200,
                 autofocus: true,
-                decoration: rInput(context, 'Escribe algo sobre tu ruta…'),
+                decoration: rInput(
+                  context,
+                  'Descripción: escribe algo sobre tu ruta…',
+                ),
               ),
               const SizedBox(height: 6),
               TextField(

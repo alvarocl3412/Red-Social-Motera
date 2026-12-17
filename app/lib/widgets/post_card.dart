@@ -126,11 +126,13 @@ class _PostCardState extends State<PostCard> {
               ],
             ),
           ),
-          GestureDetector(
-            onTap: widget.onOpen,
-            onDoubleTap: () => _setLiked(true),
-            child: AspectRatio(aspectRatio: 4 / 3.4, child: _photo(p.image)),
-          ),
+          // Publicación solo con texto: sin hueco de foto.
+          if (p.image != null)
+            GestureDetector(
+              onTap: widget.onOpen,
+              onDoubleTap: () => _setLiked(true),
+              child: AspectRatio(aspectRatio: 4 / 3.4, child: _photo(p.image)),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 4, 14, 14),
             child: Column(

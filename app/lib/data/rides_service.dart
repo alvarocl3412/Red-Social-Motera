@@ -30,8 +30,8 @@ class RidesApi {
   save = _save;
 
   /// Publica un recorrido guardado como ruta (salida y llegada = primer y
-  /// último punto grabado).
-  static Future<void> Function(
+  /// último punto grabado). Devuelve el id de la ruta creada.
+  static Future<String?> Function(
     String rideId, {
     required RideRecorder ride,
     required String title,
@@ -146,7 +146,7 @@ Future<SavedRide> _save(
   return SavedRide(rideIds: ids, newAchievements: fresh.toList());
 }
 
-Future<void> _publish(
+Future<String?> _publish(
   String rideId, {
   required RideRecorder ride,
   required String title,
@@ -170,7 +170,7 @@ Future<void> _publish(
               ],
         ])
       : null;
-  await ApiClient.instance.post('/v1/rides/$rideId/publish', {
+  final route = await ApiClient.instance.post('/v1/rides/$rideId/publish', {
     'title': title,
     'visibility': visibility,
     'origin': at(points.first),
@@ -180,6 +180,7 @@ Future<void> _publish(
     if (tripTrack != null) 'track_key': tripTrack,
   });
   contentChanged.value++;
+  return route['id'] as String?;
 }
 
 // ---------------------------------------------------------------------------

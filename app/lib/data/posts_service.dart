@@ -98,13 +98,15 @@ class PostsApi {
     required String text,
     String? placeName,
     String? clubId,
+    String? routeId,
   })
-  create = ({required text, placeName, clubId}) async => postFromJson(
+  create = ({required text, placeName, clubId, routeId}) async => postFromJson(
     await ApiClient.instance.post('/v1/posts', {
       'body': text,
       'photos': const [],
       if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
       if (clubId != null) 'club_id': clubId,
+      if (routeId != null) 'route_id': routeId,
     }),
   );
 }

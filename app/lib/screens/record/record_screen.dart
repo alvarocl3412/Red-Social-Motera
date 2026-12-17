@@ -99,6 +99,7 @@ class _RecordScreenState extends State<RecordScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _persist(now: true);
   }
+
   final _map = MapController();
   bool _mapReady = false;
   bool _follow = true;

@@ -87,8 +87,9 @@ class _RideSummaryScreenState extends State<RideSummaryScreen> {
         motorcycleId: widget.bike?.id,
         title: _title,
       );
+      String? routeId;
       if (publish && saved.rideIds.isNotEmpty) {
-        await RidesApi.publish(
+        routeId = await RidesApi.publish(
           saved.rideIds.last,
           ride: _ride,
           title: _title,
@@ -103,8 +104,10 @@ class _RideSummaryScreenState extends State<RideSummaryScreen> {
       if (publish) {
         nav.pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                CreatePostScreen(route: '$_title · ${_km(_ride.km)} km'),
+            builder: (_) => CreatePostScreen(
+              route: '$_title · ${_km(_ride.km)} km',
+              routeId: routeId,
+            ),
           ),
         );
       } else {

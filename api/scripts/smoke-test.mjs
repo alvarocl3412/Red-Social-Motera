@@ -99,7 +99,13 @@ if (garage.items.filter((m) => m.is_main).length !== 1) { failed++; console.log(
 // --- Publicaciones ---
 const p1 = await upload(A, 'post_photo')
 const post = await call(A, 'POST', '/v1/posts', { body: 'Primera ruta', photos: [{ key: p1, width: 1080, height: 1350 }], motorcycle_id: moto.id })
-await call(A, 'POST', '/v1/posts', { body: 'Sin fotos', photos: [] }, 400)
+await call(A, 'POST', '/v1/posts', { body: '   ', photos: [] }, 400)
+{
+  const soloTexto = await call(A, 'POST', '/v1/posts', { body: 'Solo con descripción' }, 201)
+  if (soloTexto?.photos?.length === 0) passed++
+  else { failed++; console.log('✗ publicación solo con texto', soloTexto) }
+  await call(A, 'DELETE', `/v1/posts/${soloTexto.id}`, null, 204)
+}
 const feed = await call(B, 'GET', '/v1/feed')
 if (!feed.items.some((x) => x.kind === 'post' && x.post?.id === post.id)) { failed++; console.log('✗ el feed de B debe tener el post de A') }
 // Quien no sigue a nadie ve después las publicaciones de cuentas públicas (paginando de 1 en 1, sin repetir)
