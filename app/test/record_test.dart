@@ -96,7 +96,8 @@ void main() {
       rec.pause();
       rec.resume();
       await send(2);
-      final saved = jsonDecode(jsonEncode(rec.toJson())) as Map<String, dynamic>;
+      final saved =
+          jsonDecode(jsonEncode(rec.toJson())) as Map<String, dynamic>;
 
       final gps2 = StreamController<GpsFix>();
       final back = RideRecorder.fromJson(saved, positions: () => gps2.stream);

@@ -243,7 +243,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const _Section('Ayuda'),
               SettingLink(
                 title: 'Enviar sugerencia',
-                subtitle: 'Ideas, fallos o cualquier cosa que quieras contarnos',
+                subtitle:
+                    'Ideas, fallos o cualquier cosa que quieras contarnos',
                 onTap: () => push(context, const SuggestionScreen()),
               ),
               if (_admin) ...[

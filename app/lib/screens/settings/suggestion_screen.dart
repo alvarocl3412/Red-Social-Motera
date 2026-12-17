@@ -11,9 +11,9 @@ class SuggestionScreen extends StatefulWidget {
   /// Los tests la sustituyen.
   static Future<void> Function(String category, String body) send =
       (category, body) => ApiClient.instance.post('/v1/suggestions', {
-            'category': category,
-            'body': body,
-          });
+        'category': category,
+        'body': body,
+      });
 
   @override
   State<SuggestionScreen> createState() => _SuggestionScreenState();

@@ -30,7 +30,7 @@ const SETTING_FOR: Record<NotificationType, string> = {
   achievement: 'notify_achievements',
 }
 
-const TEXT: Record<NotificationType, (actor: string) => string> = {
+const TEXT: Record<NotificationType, (actor: string, detail?: string | null) => string> = {
   follow: (a) => `${a} ha empezado a seguirte`,
   follow_request: (a) => `${a} quiere seguirte`,
   follow_accepted: (a) => `${a} ha aceptado tu solicitud`,
@@ -41,7 +41,7 @@ const TEXT: Record<NotificationType, (actor: string) => string> = {
   meetup_started: (a) => `${a} ha iniciado la quedada. ¿Compartes tu ubicación con el grupo?`,
   message: (a) => `Nuevo mensaje de ${a}`,
   club_message: (a) => `${a} ha escrito en el chat del club`,
-  achievement: () => '¡Has conseguido un logro nuevo!',
+  achievement: (_, detail) => (detail ? `¡Logro conseguido: ${detail}!` : '¡Has conseguido un logro nuevo!'),
 }
 
 export type NewNotification = {
@@ -50,6 +50,8 @@ export type NewNotification = {
   type: NotificationType
   targetType?: string | null
   targetId?: string | null
+  /** Texto extra para el push (p. ej. el nombre del logro). No se guarda. */
+  detail?: string | null
 }
 
 /**
@@ -89,7 +91,7 @@ async function sendPush(env: Bindings, n: NewNotification) {
   const actor = n.actorId
     ? await db.prepare('SELECT display_name FROM users WHERE id = ?').bind(n.actorId).first<{ display_name: string }>()
     : null
-  const body = TEXT[n.type](actor?.display_name ?? 'Alguien')
+  const body = TEXT[n.type](actor?.display_name ?? 'Alguien', n.detail)
   const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT!) as { client_email: string; private_key: string; project_id?: string }
   const token = await googleAccessToken(sa)
   const project = sa.project_id ?? env.FIREBASE_PROJECT_ID

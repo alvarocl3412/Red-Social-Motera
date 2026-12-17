@@ -74,6 +74,16 @@ const _kmLimits = {
 };
 const _meetupLimits = {'first_meetup': 1, 'meetups_5': 5, 'meetups_25': 25};
 
+/// Los logros de km cuentan los km totales del perfil (todo lo que has
+/// hecho con MotoVerse), así que se explican con esas mismas palabras.
+String _kmText(int km, {required bool earned}) {
+  final n = thousands(km);
+  final extra = km == 40075 ? ', lo que mide el ecuador' : '';
+  return earned
+      ? 'Has hecho $n km en total$extra'
+      : 'Llega a $n km totales$extra';
+}
+
 String _date(DateTime d) => '${d.day} ${monthsShort[d.month - 1]} ${d.year}';
 
 /// Lo que se sabe del motero para calcular el progreso de los logros que
@@ -118,7 +128,9 @@ List<AchievementGroup> buildAchievementGroups({
       Achievement(
         badge,
         '${a['name'] ?? code}',
-        '${a['description'] ?? ''}',
+        _kmLimits.containsKey(code)
+            ? _kmText(_kmLimits[code]!, earned: at != null)
+            : '${a['description'] ?? ''}',
         code: code,
         gotOn: at == null ? null : _date(at),
         progress: progress,

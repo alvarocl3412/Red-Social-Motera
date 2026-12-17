@@ -15,6 +15,7 @@ class AppNotification {
     this.actor,
     this.targetType,
     this.targetId,
+    this.achievementName,
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
@@ -25,6 +26,7 @@ class AppNotification {
         : null,
     targetType: j['target_type'] as String?,
     targetId: j['target_id'] as String?,
+    achievementName: j['achievement_name'] as String?,
     read: j['read'] == true,
     at: parseApiDate(j['created_at']),
   );
@@ -37,6 +39,9 @@ class AppNotification {
   final UserSummary? actor;
   final String? targetType;
   final String? targetId;
+
+  /// Nombre del logro, en las de tipo achievement.
+  final String? achievementName;
   final bool read;
   final DateTime at;
 
@@ -51,7 +56,10 @@ class AppNotification {
     'meetup_cancelled' => 'ha cancelado una quedada a la que te apuntaste.',
     'message' => 'te ha enviado un mensaje.',
     'club_message' => 'ha escrito en el chat del club.',
-    'achievement' => 'Has conseguido un logro nuevo.',
+    'achievement' =>
+      achievementName == null
+          ? 'Has conseguido un logro nuevo.'
+          : 'Has conseguido el logro «$achievementName».',
     _ => 'tiene novedades para ti.',
   };
 }

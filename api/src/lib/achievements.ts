@@ -74,21 +74,25 @@ export async function checkAchievements(c: Context<AppEnv>, userId: string): Pro
   const placeholders = earned.map(() => '?').join(',')
   const fresh = await db
     .prepare(
-      `SELECT a.id, a.code FROM achievements a
+      `SELECT a.id, a.code, a.name FROM achievements a
        WHERE a.code IN (${placeholders})
          AND NOT EXISTS (SELECT 1 FROM user_achievements ua WHERE ua.user_id = ? AND ua.achievement_id = a.id)`,
     )
     .bind(...earned, userId)
-    .all<{ id: number; code: string }>()
+    .all<{ id: number; code: string; name: string }>()
   if (!fresh.results.length) return []
 
-  await db.batch(
+  // Si llegan dos peticiones a la vez (p. ej. la app pide los logros dos
+  // veces), las dos ven el logro como nuevo: solo avisa la que de verdad lo
+  // guarda, para no mandar el mismo logro repetido.
+  const saved = await db.batch(
     fresh.results.map((a) =>
       db.prepare('INSERT OR IGNORE INTO user_achievements (user_id, achievement_id) VALUES (?, ?)').bind(userId, a.id),
     ),
   )
-  for (const a of fresh.results) {
-    await notify(c, { userId, type: 'achievement', targetType: 'achievement', targetId: String(a.id) })
+  const won = fresh.results.filter((_, i) => (saved[i]?.meta?.changes ?? 0) > 0)
+  for (const a of won) {
+    await notify(c, { userId, type: 'achievement', targetType: 'achievement', targetId: String(a.id), detail: a.name })
   }
-  return fresh.results.map((a) => a.code)
+  return won.map((a) => a.code)
 }

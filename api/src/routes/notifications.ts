@@ -15,6 +15,7 @@ const Notification = z
     actor: UserSummary.nullable(),
     target_type: z.string().nullable().openapi({ example: 'post' }),
     target_id: z.string().nullable(),
+    achievement_name: z.string().nullable().openapi({ description: 'Nombre del logro (solo en las de tipo achievement)' }),
     read: z.boolean(),
     created_at: Timestamp,
   })
@@ -35,7 +36,9 @@ app.openapi(
     const q = c.req.valid('query')
     const cur = decodeCursor<{ t: number; id: string }>(q.cursor)
     const r = await c.env.DB.prepare(
-      `SELECT n.*, ${AUTHOR_COLS('a')} FROM notifications n LEFT JOIN users a ON a.id = n.actor_id
+      `SELECT n.*, ${AUTHOR_COLS('a')}, ach.name AS achievement_name
+       FROM notifications n LEFT JOIN users a ON a.id = n.actor_id
+       LEFT JOIN achievements ach ON n.type = 'achievement' AND ach.id = CAST(n.target_id AS INTEGER)
        WHERE n.user_id = ?1 AND (?2 IS NULL OR n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))
        ORDER BY n.created_at DESC, n.id DESC LIMIT ?4`,
     )
@@ -49,6 +52,7 @@ app.openapi(
         actor: n.author_id ? await userSummary(c, pickAuthor(n)) : null,
         target_type: n.target_type,
         target_id: n.target_id,
+        achievement_name: (n.achievement_name as string | null) ?? null,
         read: n.read_at !== null,
         created_at: n.created_at,
       })),

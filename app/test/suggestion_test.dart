@@ -22,7 +22,9 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SuggestionScreen()),
+                MaterialPageRoute<void>(
+                  builder: (_) => const SuggestionScreen(),
+                ),
               ),
               child: const Text('abrir'),
             ),
@@ -39,7 +41,10 @@ void main() {
     expect(body, isNull);
 
     await tester.tap(find.text('Algo falla'));
-    await tester.enterText(find.byType(TextField), 'El mapa no carga en Ajustes');
+    await tester.enterText(
+      find.byType(TextField),
+      'El mapa no carga en Ajustes',
+    );
     await tester.tap(find.text('Enviar'));
     await tester.pumpAndSettle();
 

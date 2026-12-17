@@ -5,8 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/api_client.dart';
 import '../../data/feed_service.dart' show contentChanged;
-import '../../data/location_service.dart'
-    show LocationProvider, quickLocation;
+import '../../data/location_service.dart' show LocationProvider, quickLocation;
 import '../../data/ride_recorder.dart';
 import '../../data/routes_service.dart';
 import '../../theme/app_theme.dart';

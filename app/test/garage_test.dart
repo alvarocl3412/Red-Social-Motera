@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rodada/data/notifications_service.dart';
 
 import 'package:rodada/data/achievements.dart';
 import 'package:rodada/data/api_client.dart';
@@ -142,6 +143,24 @@ void main() {
     expect(km[1].percent, closeTo(.48, .001));
     expect(groups[1].items.single.progress, 'Sin conseguir');
     expect(groups[2].items.single.progress, '3 / 5');
+    // Los de km hablan de km totales, como el perfil.
+    expect(km[0].description, 'Has hecho 100 km en total');
+    expect(km[1].description, 'Llega a 1.000 km totales');
+  });
+
+  test('An achievement notice says which achievement it is', () {
+    AppNotification n(String? name) => AppNotification.fromJson({
+      'id': 'n1',
+      'type': 'achievement',
+      'achievement_name': name,
+      'read': false,
+      'created_at': 0,
+    });
+    expect(
+      n('Primeros 100 km').text,
+      'Has conseguido el logro «Primeros 100 km».',
+    );
+    expect(n(null).text, 'Has conseguido un logro nuevo.');
   });
 
   testWidgets('Profile Logros tab lists achievements from the API', (
