@@ -242,6 +242,18 @@ app.get('/admin/v1/counts', async (c) => {
   return c.json(r ?? { open_reports: 0, new_suggestions: 0 })
 })
 
+/** Cupo de openrouteservice (lo apunta el generador de rutas en cada llamada) */
+app.get('/admin/v1/usage', async (c) => {
+  const r = await c.env.DB.prepare("SELECT value FROM admin_settings WHERE key = 'ors_quota'").first<{ value: string }>()
+  let ors: Record<string, unknown> | null = null
+  try {
+    ors = r ? JSON.parse(r.value) : null
+  } catch {}
+  const today = new Date().toISOString().slice(0, 10)
+  if (ors && ors.day !== today) ors = { ...ors, calls: 0, remaining: null }
+  return c.json({ ors, ors_configured: Boolean(c.env.ORS_API_KEY) })
+})
+
 /** Cómo se lista cada tipo de contenido */
 const CONTENT = {
   routes: {

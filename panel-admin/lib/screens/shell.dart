@@ -10,6 +10,7 @@ import '../features/admob/revenue_page.dart';
 import '../features/app_data.dart';
 import '../features/releases/releases_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/usage/usage_page.dart';
 import '../features/users/user_list_page.dart';
 import '../features/users/users_api.dart';
 import '../features/users/users_page.dart';
@@ -26,6 +27,7 @@ const _nav = [
   _NavItem('Dashboard', Icons.space_dashboard_outlined),
   _NavItem('Usuarios', Icons.groups_outlined),
   _NavItem('Ingresos', Icons.euro_outlined),
+  _NavItem('Consumo', Icons.data_usage_outlined),
   _NavItem('Versiones', Icons.system_update_alt),
   _NavItem('Registro', Icons.receipt_long_outlined),
   _NavItem('Ajustes', Icons.settings_outlined),
@@ -40,7 +42,7 @@ const _adminNav = [
   _NavItem('Sugerencias', Icons.lightbulb_outline),
   _NavItem('Denuncias', Icons.flag_outlined),
 ];
-const _adminStart = 6; // índice de la primera página de Administrador
+const _adminStart = 7; // índice de la primera página de Administrador
 
 /// Marco de una app: menú lateral (se pliega en ventanas estrechas) y página.
 class Shell extends StatefulWidget {
@@ -110,19 +112,20 @@ class _ShellState extends State<Shell> {
                     0 => DashboardPage(data: _data, onGo: go),
                     1 => UsersPage(data: _data),
                     2 => RevenuePage(data: _data),
-                    3 => ReleasesPage(app: widget.app),
-                    4 => const LogPage(),
-                    5 => SettingsPage(data: _data),
-                    6 => UserListPage(
+                    3 => UsagePage(admin: _admin, onOpenSettings: () => go(6)),
+                    4 => ReleasesPage(app: widget.app),
+                    5 => const LogPage(),
+                    6 => SettingsPage(data: _data),
+                    7 => UserListPage(
                       key: const ValueKey('admin-users'),
                       api: _data.users,
                       segment: UserSegment.all,
                       embedded: true,
                     ),
-                    7 => ContentPage(api: _admin, kind: ContentKind.routes),
-                    8 => ContentPage(api: _admin, kind: ContentKind.posts),
-                    9 => ContentPage(api: _admin, kind: ContentKind.meetups),
-                    10 => SuggestionsPage(api: _admin, onChanged: _refreshCounts),
+                    8 => ContentPage(api: _admin, kind: ContentKind.routes),
+                    9 => ContentPage(api: _admin, kind: ContentKind.posts),
+                    10 => ContentPage(api: _admin, kind: ContentKind.meetups),
+                    11 => SuggestionsPage(api: _admin, onChanged: _refreshCounts),
                     _ => ReportsPage(api: _admin, onChanged: _refreshCounts),
                   },
                 ),
