@@ -268,6 +268,12 @@ const fFar = await call(B, 'GET', '/v1/feed?lat=43.3&lng=-2.0')
 if (fFar.items.some((x) => x.kind === 'meetup')) { failed++; console.log('✗ quedada lejana no debe salir en el inicio') }
 const fNo = await call(B, 'GET', '/v1/feed')
 if (fNo.items.some((x) => x.kind === 'meetup')) { failed++; console.log('✗ sin ubicación no hay quedadas') }
+// Las rutas publicadas no salen en el inicio, pero sí en el perfil
+const routePost = await call(A, 'POST', '/v1/posts', { body: 'Mi ruta', photos: [], route_id: route.id }, 201)
+const fRoute = await call(B, 'GET', '/v1/feed?limit=50')
+if (fRoute.items.some((x) => x.kind === 'post' && x.post?.id === routePost.id)) { failed++; console.log('✗ la ruta publicada no debe salir en el inicio') }
+const aPosts = await call(B, 'GET', `/v1/users/${a.id}/posts?limit=50`)
+if (!aPosts.items.some((p) => p.id === routePost.id)) { failed++; console.log('✗ la ruta publicada debe salir en el perfil') }
 const fnC = await call(C, 'GET', '/v1/feed?lat=40.62&lng=-4.01')
 if (!fnC.items.some((x) => x.kind === 'meetup' && x.meetup.id === meetup.id)) { failed++; console.log('✗ quedada pública de cualquiera en el inicio de C') }
 await call(B, 'GET', '/v1/feed?lat=40.62', null, 400)

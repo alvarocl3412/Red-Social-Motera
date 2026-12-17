@@ -36,7 +36,7 @@ class FeedPage {
 
 typedef FeedLoader = Future<FeedPage> Function({String? cursor, LatLng? near});
 
-/// GET /v1/feed: primero publicaciones mías y de quien sigo, luego de otros
+/// GET /v1/feed (sin rutas publicadas): primero publicaciones mías y de quien sigo, luego de otros
 /// moteros. En la primera página, si se manda la ubicación, la API intercala
 /// hasta 3 quedadas públicas a menos de 50 km.
 Future<FeedPage> loadFeed({String? cursor, LatLng? near}) async {
@@ -50,6 +50,8 @@ Future<FeedPage> loadFeed({String? cursor, LatLng? near}) async {
   for (final raw in (json['items'] as List? ?? const [])) {
     if (raw is! Map<String, dynamic>) continue;
     if (raw['kind'] == 'post' && raw['post'] is Map<String, dynamic>) {
+      // Las rutas publicadas no salen en el inicio, solo fotos y quedadas.
+      if ((raw['post'] as Map)['route_id'] != null) continue;
       items.add(FeedPost(postFromJson(raw['post'] as Map<String, dynamic>)));
     } else if (raw['kind'] == 'meetup' &&
         raw['meetup'] is Map<String, dynamic>) {

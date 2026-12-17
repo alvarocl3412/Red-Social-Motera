@@ -46,7 +46,7 @@ app.openapi(
     tags: ['Publicaciones'],
     summary: 'Mi inicio: primero publicaciones mías y de quien sigo, luego de otros moteros; con quedadas públicas cerca de mí',
     description:
-      'De la más nueva a la más antigua. Primero salen las mías y las de quien sigo de los últimos 30 días; ' +
+      'Sin las publicaciones de rutas (esas salen en Rutas y en el perfil). De la más nueva a la más antigua. Primero salen las mías y las de quien sigo de los últimos 30 días; ' +
       'cuando se acaban, siguen las de cuentas públicas que no sigo (sin bloqueados) de los últimos 30 días, ' +
       'y después todas las más antiguas (de quien sigo y públicas) por fecha. ' +
       'Si la app manda lat y lng (la ubicación actual del móvil), en la primera página se intercalan hasta 3 quedadas públicas ' +
@@ -58,6 +58,7 @@ app.openapi(
   async (c) => {
     const me = c.get('user')
     const q = c.req.valid('query')
+    // Las publicaciones de rutas (route_id) no salen en el inicio.
     // Tres tramos, uno detrás de otro, sin repetir ni saltarse ninguna:
     //   'f' = mías y de quien sigo (últimos 30 días)
     //   'o' = de otros moteros con cuenta pública (últimos 30 días)
@@ -68,7 +69,7 @@ app.openapi(
     const publicOther = `(a.is_private = 0
            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = p.user_id) OR (blocker_id = p.user_id AND blocked_id = ?1)))`
     const base = `${POST_SELECT}
-       WHERE p.is_hidden = 0 AND p.club_id IS NULL
+       WHERE p.is_hidden = 0 AND p.club_id IS NULL AND p.route_id IS NULL
          AND (?3 IS NULL OR p.created_at < ?3 OR (p.created_at = ?3 AND p.id < ?4))`
     const order = 'ORDER BY p.created_at DESC, p.id DESC LIMIT ?5'
     const phases = [
