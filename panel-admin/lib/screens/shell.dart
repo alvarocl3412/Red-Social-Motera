@@ -9,6 +9,8 @@ import '../features/admin/admin_pages.dart';
 import '../features/admob/revenue_page.dart';
 import '../features/app_data.dart';
 import '../features/releases/releases_page.dart';
+import '../features/reports/monthly_report.dart';
+import '../features/reports/reports_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/usage/usage_page.dart';
 import '../features/users/user_list_page.dart';
@@ -28,6 +30,7 @@ const _nav = [
   _NavItem('Usuarios', Icons.groups_outlined),
   _NavItem('Ingresos', Icons.euro_outlined),
   _NavItem('Consumo', Icons.data_usage_outlined),
+  _NavItem('Informes', Icons.assessment_outlined),
   _NavItem('Versiones', Icons.system_update_alt),
   _NavItem('Registro', Icons.receipt_long_outlined),
   _NavItem('Ajustes', Icons.settings_outlined),
@@ -42,7 +45,7 @@ const _adminNav = [
   _NavItem('Sugerencias', Icons.lightbulb_outline),
   _NavItem('Denuncias', Icons.flag_outlined),
 ];
-const _adminStart = 7; // índice de la primera página de Administrador
+const _adminStart = 8; // índice de la primera página de Administrador
 
 /// Marco de una app: menú lateral (se pliega en ventanas estrechas) y página.
 class Shell extends StatefulWidget {
@@ -57,6 +60,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   late final _data = AppData(widget.app)..start();
   late final _admin = AdminApi(_data.users);
+  late final _reports = MonthlyReports(widget.app, _admin, _data.admob);
   late int _index = widget.initialIndex;
   AdminCounts? _counts;
   Timer? _countsTimer;
@@ -65,6 +69,8 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _refreshCounts();
+    // Al empezar un mes, guarda el informe del mes pasado en Documentos.
+    Future.delayed(const Duration(seconds: 5), _reports.autoSaveLastMonth);
     _countsTimer = Timer.periodic(const Duration(minutes: 2), (_) => _refreshCounts());
   }
 
@@ -112,20 +118,21 @@ class _ShellState extends State<Shell> {
                     0 => DashboardPage(data: _data, onGo: go),
                     1 => UsersPage(data: _data),
                     2 => RevenuePage(data: _data),
-                    3 => UsagePage(admin: _admin, onOpenSettings: () => go(6)),
-                    4 => ReleasesPage(app: widget.app),
-                    5 => const LogPage(),
-                    6 => SettingsPage(data: _data),
-                    7 => UserListPage(
+                    3 => UsagePage(admin: _admin, onOpenSettings: () => go(7)),
+                    4 => MonthlyReportsPage(reports: _reports),
+                    5 => ReleasesPage(app: widget.app),
+                    6 => const LogPage(),
+                    7 => SettingsPage(data: _data),
+                    8 => UserListPage(
                       key: const ValueKey('admin-users'),
                       api: _data.users,
                       segment: UserSegment.all,
                       embedded: true,
                     ),
-                    8 => ContentPage(api: _admin, kind: ContentKind.routes),
-                    9 => ContentPage(api: _admin, kind: ContentKind.posts),
-                    10 => ContentPage(api: _admin, kind: ContentKind.meetups),
-                    11 => SuggestionsPage(api: _admin, onChanged: _refreshCounts),
+                    9 => ContentPage(api: _admin, kind: ContentKind.routes),
+                    10 => ContentPage(api: _admin, kind: ContentKind.posts),
+                    11 => ContentPage(api: _admin, kind: ContentKind.meetups),
+                    12 => SuggestionsPage(api: _admin, onChanged: _refreshCounts),
                     _ => ReportsPage(api: _admin, onChanged: _refreshCounts),
                   },
                 ),

@@ -102,6 +102,77 @@ app.get('/admin/v1/stats/activity', async (c) => {
   return c.json(Object.fromEntries(names.map((n, i) => [n, res[i].results[0]])))
 })
 
+/**
+ * Resumen de un mes (UTC) para la pestaña Informes del panel. ?month=AAAA-MM
+ * Los totales «al final del mes» cuentan lo que existe hoy creado antes del
+ * fin de mes (lo borrado después ya no cuenta).
+ */
+app.get('/admin/v1/stats/month', async (c) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(c.req.query('month') ?? '')
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return c.json(err('BAD_MONTH', 'Mes con formato AAAA-MM.'), 400)
+  const y = Number(m[1])
+  const mo = Number(m[2]) - 1
+  const start = Date.UTC(y, mo, 1) / 1000
+  const end = Date.UTC(y, mo + 1, 1) / 1000 // exclusivo
+  const db = c.env.DB
+  const created = (table: string, extra = '') =>
+    db
+      .prepare(
+        `SELECT COALESCE(SUM(created_at >= ?1 AND created_at < ?2), 0) AS month,
+                COALESCE(SUM(created_at < ?2), 0) AS total
+           FROM ${table} ${extra ? `WHERE ${extra}` : ''}`,
+      )
+      .bind(start, end)
+  const names = [
+    'users', 'posts', 'routes', 'generated_routes', 'rides', 'meetups', 'stories', 'messages',
+    'comments', 'likes', 'follows', 'reports', 'suggestions',
+  ] as const
+  const res = await db.batch([
+    created('users'),
+    created('posts'),
+    created('routes'),
+    created('routes', "source = 'generated'"),
+    created('rides'),
+    created('meetups'),
+    created('stories'),
+    created('messages'),
+    created('post_comments'),
+    created('post_likes'),
+    created('follows', "status = 'accepted'"),
+    created('reports'),
+    created('suggestions'),
+    db
+      .prepare('SELECT COALESCE(SUM(distance_m), 0) AS m, COALESCE(SUM(duration_s), 0) AS s FROM rides WHERE created_at >= ?1 AND created_at < ?2')
+      .bind(start, end),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS days, COALESCE(AVG(active_1d), 0) AS avg_1d, COALESCE(MAX(active_1d), 0) AS max_1d,
+                (SELECT active_15d FROM stats_daily WHERE day < ?2 ORDER BY day DESC LIMIT 1) AS active_15d_end
+           FROM stats_daily WHERE day >= ?1 AND day < ?2`,
+      )
+      .bind(new Date(start * 1000).toISOString().slice(0, 10), new Date(end * 1000).toISOString().slice(0, 10)),
+  ])
+  const counts = Object.fromEntries(names.map((n, i) => [n, res[i].results[0]]))
+  const ride = res[names.length].results[0] as { m: number; s: number }
+  const act = res[names.length + 1].results[0] as Record<string, number | null>
+  const now = Math.floor(Date.now() / 1000)
+  return c.json({
+    month: `${m[1]}-${m[2]}`,
+    complete: now >= end,
+    from: start,
+    to: end,
+    counts,
+    ride_km: Math.round(ride.m / 100) / 10,
+    ride_hours: Math.round(ride.s / 360) / 10,
+    activity: {
+      days_with_data: act.days ?? 0,
+      avg_daily_active: Math.round((act.avg_1d ?? 0) * 10) / 10,
+      max_daily_active: act.max_1d ?? 0,
+      active_15d_end: act.active_15d_end ?? null,
+    },
+  })
+})
+
 /** Inicio de hoy, de la semana (lunes) y del mes, en UTC */
 function periods(now: number) {
   const today = Math.floor(now / 86400) * 86400
