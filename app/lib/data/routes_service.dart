@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import 'api_client.dart';
@@ -9,9 +11,11 @@ import 'rides_service.dart' show RidesApi;
 import 'stories_service.dart' show StoryAuthor;
 
 /// Enlace de Google Maps que sigue el recorrido entero: salida, hasta
-/// [maxStops] puntos del trazado repartidos por distancia y llegada.
-/// Solo con salida y llegada Google elige su propio camino (el más rápido),
-/// que casi nunca es el de la ruta. La app de Google Maps admite 9 paradas.
+/// [maxStops] puntos del trazado y llegada. Solo con salida y llegada Google
+/// elige su propio camino (el más rápido). Los puntos se eligen donde el
+/// trazado más se aparta de la línea recta entre los ya elegidos (curvas,
+/// desvíos, puertos), que es donde Google se iría por otra carretera.
+/// La app de Google Maps admite 9 paradas.
 Uri googleMapsUrl(List<LatLng> track, {int maxStops = 9}) {
   final pts = <LatLng>[];
   for (final p in track) {
@@ -19,33 +23,70 @@ Uri googleMapsUrl(List<LatLng> track, {int maxStops = 9}) {
   }
   String ll(LatLng p) =>
       '${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)}';
-  final stops = <LatLng>[];
-  if (pts.length > 2 && maxStops > 0) {
-    const d = Distance();
-    final acc = <double>[0];
-    for (var i = 1; i < pts.length; i++) {
-      acc.add(acc.last + d.distance(pts[i - 1], pts[i]));
-    }
-    final total = acc.last;
-    final n = maxStops.clamp(0, pts.length - 2);
-    var j = 1;
-    for (var k = 1; k <= n && total > 0; k++) {
-      final target = total * k / (n + 1);
-      while (j < pts.length - 2 && acc[j] < target) {
-        j++;
-      }
-      if (stops.isEmpty || stops.last != pts[j]) stops.add(pts[j]);
-      j++;
-      if (j > pts.length - 2) break;
-    }
-  }
+  final picked = _keyPoints(pts, maxStops);
   return Uri.https('www.google.com', '/maps/dir/', {
     'api': '1',
     if (pts.isNotEmpty) 'origin': ll(pts.first),
     if (pts.isNotEmpty) 'destination': ll(pts.last),
-    if (stops.isNotEmpty) 'waypoints': stops.map(ll).join('|'),
+    if (picked.isNotEmpty)
+      'waypoints': [for (final i in picked) ll(pts[i])].join('|'),
     'travelmode': 'driving',
   });
+}
+
+/// Índices (sin salida ni llegada, en orden) de los [k] puntos que mejor
+/// dibujan el trazado: Douglas-Peucker quedándose con los [k] más lejanos.
+List<int> _keyPoints(List<LatLng> pts, int k) {
+  if (pts.length < 3 || k <= 0) return const [];
+  // Metros en un plano local (basta para distancias de una ruta).
+  final lat0 = pts.first.latitude * math.pi / 180;
+  final xs = [for (final p in pts) p.longitude * 111320 * math.cos(lat0)];
+  final ys = [for (final p in pts) p.latitude * 110540];
+  double dist(int i, int a, int b) {
+    final dx = xs[b] - xs[a], dy = ys[b] - ys[a];
+    final px = xs[i] - xs[a], py = ys[i] - ys[a];
+    final len2 = dx * dx + dy * dy;
+    if (len2 == 0) return math.sqrt(px * px + py * py);
+    final t = ((px * dx + py * dy) / len2).clamp(0.0, 1.0);
+    final qx = px - t * dx, qy = py - t * dy;
+    return math.sqrt(qx * qx + qy * qy);
+  }
+
+  // Para cada tramo [a, b]: su punto más alejado y cuánto se aparta.
+  (int, double) farthest(int a, int b) {
+    var best = -1;
+    var bestD = 0.0;
+    for (var i = a + 1; i < b; i++) {
+      final d = dist(i, a, b);
+      if (d > bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return (best, bestD);
+  }
+
+  final chosen = <int>[0, pts.length - 1];
+  final cache = <int, (int, double)>{0: farthest(0, pts.length - 1)};
+  while (chosen.length - 2 < k) {
+    var segment = -1;
+    var bestD = 0.0;
+    for (var s = 0; s < chosen.length - 1; s++) {
+      final (i, d) = cache[chosen[s]]!;
+      // Menos de 30 m es ruido del GPS: ese tramo ya es recto.
+      if (i >= 0 && d > bestD && d > 30) {
+        bestD = d;
+        segment = s;
+      }
+    }
+    if (segment < 0) break; // Todo lo que queda ya es recto.
+    final a = chosen[segment], b = chosen[segment + 1];
+    final i = cache[a]!.$1;
+    chosen.insert(segment + 1, i);
+    cache[a] = farthest(a, i);
+    cache[i] = farthest(i, b);
+  }
+  return chosen.sublist(1, chosen.length - 1);
 }
 
 /// Punto de una ruta (salida, llegada o paso).
