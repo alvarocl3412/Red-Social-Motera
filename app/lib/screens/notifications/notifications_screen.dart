@@ -49,7 +49,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget? _target(AppNotification n) {
     final id = n.targetId;
-    if (n.type == 'achievement') return const AchievementUnlockedScreen();
+    if (n.type == 'achievement') {
+      return AchievementUnlockedScreen(achievementId: id);
+    }
     if (n.type == 'follow_request') return const FollowRequestsScreen();
     if (id == null) {
       final a = n.actor;

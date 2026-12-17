@@ -1,16 +1,84 @@
 import 'package:flutter/material.dart';
 
+import '../../data/achievements.dart';
+import '../../data/session.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui.dart';
 import '../main_shell.dart';
 import '../posts/create_post_screen.dart';
 
-/// 5e · ¡Logro conseguido! (full screen, after finishing a ride).
-class AchievementUnlockedScreen extends StatelessWidget {
-  const AchievementUnlockedScreen({super.key});
+/// 5e · ¡Logro conseguido! Enseña el logro del aviso que se ha tocado
+/// ([achievementId]) con su nombre, fecha y el siguiente del grupo.
+class AchievementUnlockedScreen extends StatefulWidget {
+  const AchievementUnlockedScreen({super.key, this.achievementId});
+
+  /// Id del logro (el target_id del aviso). Null = el último conseguido.
+  final String? achievementId;
+
+  @override
+  State<AchievementUnlockedScreen> createState() =>
+      _AchievementUnlockedScreenState();
+}
+
+class _AchievementUnlockedScreenState extends State<AchievementUnlockedScreen> {
+  UnlockedAchievement? _a;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final me = await Session.me();
+      final a = await loadUnlockedAchievement(me.id, widget.achievementId);
+      if (!mounted) return;
+      setState(() {
+        _a = a;
+        if (a == null) _error = 'No encuentro este logro.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = errorText(e, 'No se ha podido cargar.'));
+      }
+    }
+  }
+
+  String _when(DateTime d) {
+    final now = DateTime.now();
+    final today =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    final date = '${d.day} de ${_monthsLong[d.month - 1]}';
+    return today ? 'Conseguido hoy, $date' : 'Conseguido el $date de ${d.year}';
+  }
+
+  static const _monthsLong = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', //
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final a = _a;
+    if (a == null) {
+      return Scaffold(
+        appBar: const RHeader(title: 'Logro'),
+        body: Center(
+          child: _error == null
+              ? const CircularProgressIndicator()
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: bodyStyle(context, 15),
+                  ),
+                ),
+        ),
+      );
+    }
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -67,7 +135,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  '1.000',
+                                  a.badge,
                                   style: titleStyle(context, badge * .26)
                                       .copyWith(
                                         color: AppColors.accent,
@@ -75,7 +143,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                                       ),
                                 ),
                                 Text(
-                                  'KM',
+                                  a.isKm ? 'KM' : a.group.toUpperCase(),
                                   style: bodyStyle(
                                     context,
                                     badge * .1,
@@ -98,7 +166,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Mil kilómetros',
+                            a.name,
                             textAlign: TextAlign.center,
                             style: titleStyle(context, 32),
                           ),
@@ -106,19 +174,19 @@ class AchievementUnlockedScreen extends StatelessWidget {
                           Text.rich(
                             TextSpan(
                               children: [
-                                const TextSpan(
-                                  text:
-                                      'Has recorrido 1.000 km grabando tus rutas con MotoVerse. El siguiente es ',
-                                ),
-                                TextSpan(
-                                  text: 'Cinco mil',
-                                  style: bodyStyle(
-                                    context,
-                                    15,
-                                    weight: FontWeight.w700,
+                                TextSpan(text: '${a.description}.'),
+                                if (a.next != null) ...[
+                                  const TextSpan(text: ' El siguiente es '),
+                                  TextSpan(
+                                    text: a.next,
+                                    style: bodyStyle(
+                                      context,
+                                      15,
+                                      weight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
-                                const TextSpan(text: '.'),
+                                  const TextSpan(text: '.'),
+                                ],
                               ],
                             ),
                             textAlign: TextAlign.center,
@@ -131,7 +199,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Conseguido hoy, 9 de diciembre · 7 de 21 logros',
+                            '${_when(a.unlockedAt)} · ${a.earnedCount} de ${a.total} logros',
                             textAlign: TextAlign.center,
                             style: bodyStyle(
                               context,

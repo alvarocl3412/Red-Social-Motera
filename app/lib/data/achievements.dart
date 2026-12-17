@@ -169,3 +169,95 @@ class AchievementsApi {
     );
   };
 }
+
+/// Un logro conseguido, para la pantalla «¡Logro conseguido!».
+class UnlockedAchievement {
+  const UnlockedAchievement({
+    required this.code,
+    required this.name,
+    required this.description,
+    required this.badge,
+    required this.group,
+    required this.unlockedAt,
+    required this.earnedCount,
+    required this.total,
+    this.next,
+  });
+
+  final String code;
+  final String name;
+  final String description;
+  final String badge;
+  final String group;
+  final DateTime unlockedAt;
+
+  /// Cuántos logros tengo de [total].
+  final int earnedCount;
+  final int total;
+
+  /// El siguiente logro del mismo grupo que aún no tengo.
+  final String? next;
+
+  bool get isKm => _kmLimits.containsKey(code);
+}
+
+/// Junta el logro [achievementId] (o el último conseguido si es null) con
+/// el catálogo y mis logros.
+UnlockedAchievement? pickUnlocked({
+  required List<Map<String, dynamic>> all,
+  required List<Map<String, dynamic>> mine,
+  String? achievementId,
+}) {
+  if (mine.isEmpty) return null;
+  final got = {for (final a in mine) '${a['code']}': a};
+  final picked = achievementId == null
+      ? (mine.toList()..sort(
+              (a, b) => parseApiDate(
+                b['unlocked_at'],
+              ).compareTo(parseApiDate(a['unlocked_at'])),
+            ))
+            .first
+      : mine.where((a) => '${a['id']}' == achievementId).firstOrNull;
+  if (picked == null) return null;
+  final code = '${picked['code']}';
+  final (group, badge) = _layout[code] ?? ('Otros', '★');
+  String? next;
+  for (final a in all) {
+    final c = '${a['code']}';
+    if (got.containsKey(c)) continue;
+    if ((_layout[c]?.$1 ?? 'Otros') == group) {
+      next = '${a['name'] ?? c}';
+      break;
+    }
+  }
+  return UnlockedAchievement(
+    code: code,
+    name: '${picked['name'] ?? code}',
+    description: '${picked['description'] ?? ''}',
+    badge: badge,
+    group: group,
+    unlockedAt: parseApiDate(picked['unlocked_at']),
+    earnedCount: got.length,
+    total: all.isEmpty ? got.length : all.length,
+    next: next,
+  );
+}
+
+/// Pide el catálogo y mis logros y elige el del aviso.
+Future<UnlockedAchievement?> Function(String userId, String? achievementId)
+loadUnlockedAchievement = (userId, achievementId) async {
+  final api = ApiClient.instance;
+  final r = await Future.wait([
+    api.get('/v1/achievements'),
+    api.get('/v1/users/$userId/achievements'),
+  ]);
+  List<Map<String, dynamic>> items(Map<String, dynamic> j) => [
+    for (final a in (j['items'] as List? ?? const []))
+      a as Map<String, dynamic>,
+  ];
+  return pickUnlocked(
+    all: items(r[0]),
+    mine: items(r[1]),
+    achievementId: achievementId,
+  );
+};
