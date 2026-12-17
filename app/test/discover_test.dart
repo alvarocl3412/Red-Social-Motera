@@ -173,7 +173,6 @@ void main() {
     tester,
   ) async {
     RoutesApi.get = (id) async => _route('r1', 'Puertos de Liébana');
-    RoutesApi.googleMapsLink = (id) async => 'https://maps.google.com/x';
     String? shared;
     MediaActions.share = (items, {text}) async => shared = text;
     await tester.pumpWidget(
@@ -190,6 +189,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(shared, contains('Puertos de Liébana · 86 km'));
     expect(shared, contains('la ruta de Lucía Martín'));
-    expect(shared, endsWith('https://maps.google.com/x'));
+    expect(shared, contains('https://www.google.com/maps/dir/?api=1'));
   });
 }

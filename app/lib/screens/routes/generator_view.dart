@@ -272,23 +272,11 @@ class _GeneratorViewState extends State<GeneratorView> {
     }
   }
 
-  /// Google Maps con salida, hasta 8 puntos del trazado y llegada.
+  /// Google Maps siguiendo el trazado entero (salida, 9 puntos y llegada).
   Future<void> _openMaps() async {
     final pts = _route?.points ?? const <LatLng>[];
     if (pts.length < 2) return;
-    String ll(LatLng p) =>
-        '${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)}';
-    final step = (pts.length / 9).ceil().clamp(1, pts.length);
-    final mid = [
-      for (var i = step; i < pts.length - 1; i += step) pts[i],
-    ].take(8);
-    final url = Uri.https('www.google.com', '/maps/dir/', {
-      'api': '1',
-      'origin': ll(pts.first),
-      'destination': ll(pts.last),
-      if (mid.isNotEmpty) 'waypoints': mid.map(ll).join('|'),
-      'travelmode': 'driving',
-    });
+    final url = googleMapsUrl(pts);
     final ok = await RouteDetailScreen.openUrl(url);
     if (!ok && mounted) showSnack(context, 'No se ha podido abrir Maps.');
   }

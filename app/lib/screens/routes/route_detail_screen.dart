@@ -54,19 +54,16 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// Nombre, km, el enlace de MotoVerse y el de Google Maps para abrirla.
   Future<String> _shareText() async {
     final r = _r;
-    String? maps;
-    try {
-      maps = await RoutesApi.googleMapsLink(r.id);
-    } catch (_) {
-      // Sin Google Maps se comparte igual con el enlace de MotoVerse.
-    }
+    final maps = (await _mapsUrl()).toString();
     final km = r.distanceKm == null ? null : '${r.distanceKm!.round()} km';
     final who = _mine ? 'mi ruta' : 'la ruta de ${r.author.name}';
     return [
       '🏍️ ${r.title}${km == null ? '' : ' · $km'}',
       'Mira $who en MotoVerse:',
       routeLink(r.id),
-      if (maps != null) ...['', 'En Google Maps:', maps],
+      '',
+      'En Google Maps:',
+      maps,
     ].join('\n');
   }
 
@@ -169,18 +166,32 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
-  Future<void> _openMaps() async {
-    try {
-      final link = await RoutesApi.googleMapsLink(_r.id);
-      final ok = await RouteDetailScreen.openUrl(Uri.parse(link));
-      if (!ok && mounted) showSnack(context, 'No se ha podido abrir Maps.');
-    } catch (e) {
-      if (!mounted) return;
-      showSnack(
-        context,
-        e is ApiException ? e.message : 'No se ha podido abrir Maps.',
-      );
+  /// Google Maps siguiendo el trazado entero (si aún no se ha descargado,
+  /// se espera a él). Sin trazado: salida, pasos y llegada.
+  Future<Uri> _mapsUrl() async {
+    var track = _track;
+    final url = _r.trackUrl;
+    if (track == null && url != null) {
+      try {
+        track = [
+          for (final l in await MyRidesApi.track(url))
+            if (l.length > 1) RideSegment(1)..points.addAll(l),
+        ];
+      } catch (_) {
+        // Sin trazado: la línea salida → pasos → llegada.
+      }
     }
+    final points = [
+      for (final s in track ?? const <RideSegment>[]) ...s.points,
+    ];
+    return points.length > 1
+        ? googleMapsUrl(points)
+        : googleMapsUrl(_r.straightLine);
+  }
+
+  Future<void> _openMaps() async {
+    final ok = await RouteDetailScreen.openUrl(await _mapsUrl());
+    if (!ok && mounted) showSnack(context, 'No se ha podido abrir Maps.');
   }
 
   String _dateText(DateTime d) {

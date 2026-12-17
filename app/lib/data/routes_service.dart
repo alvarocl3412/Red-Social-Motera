@@ -8,6 +8,46 @@ import 'posts_service.dart' show Paged;
 import 'rides_service.dart' show RidesApi;
 import 'stories_service.dart' show StoryAuthor;
 
+/// Enlace de Google Maps que sigue el recorrido entero: salida, hasta
+/// [maxStops] puntos del trazado repartidos por distancia y llegada.
+/// Solo con salida y llegada Google elige su propio camino (el más rápido),
+/// que casi nunca es el de la ruta. La app de Google Maps admite 9 paradas.
+Uri googleMapsUrl(List<LatLng> track, {int maxStops = 9}) {
+  final pts = <LatLng>[];
+  for (final p in track) {
+    if (pts.isEmpty || pts.last != p) pts.add(p);
+  }
+  String ll(LatLng p) =>
+      '${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)}';
+  final stops = <LatLng>[];
+  if (pts.length > 2 && maxStops > 0) {
+    const d = Distance();
+    final acc = <double>[0];
+    for (var i = 1; i < pts.length; i++) {
+      acc.add(acc.last + d.distance(pts[i - 1], pts[i]));
+    }
+    final total = acc.last;
+    final n = maxStops.clamp(0, pts.length - 2);
+    var j = 1;
+    for (var k = 1; k <= n && total > 0; k++) {
+      final target = total * k / (n + 1);
+      while (j < pts.length - 2 && acc[j] < target) {
+        j++;
+      }
+      if (stops.isEmpty || stops.last != pts[j]) stops.add(pts[j]);
+      j++;
+      if (j > pts.length - 2) break;
+    }
+  }
+  return Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    if (pts.isNotEmpty) 'origin': ll(pts.first),
+    if (pts.isNotEmpty) 'destination': ll(pts.last),
+    if (stops.isNotEmpty) 'waypoints': stops.map(ll).join('|'),
+    'travelmode': 'driving',
+  });
+}
+
 /// Punto de una ruta (salida, llegada o paso).
 class RoutePoint {
   const RoutePoint(this.lat, this.lng, [this.name]);
@@ -272,10 +312,6 @@ class RoutesApi {
                 'rating': rating,
               }),
       );
-
-  /// Enlace para abrir la ruta en Google Maps.
-  static Future<String> Function(String id) googleMapsLink = (id) async =>
-      '${(await ApiClient.instance.get('/v1/routes/$id/maps-links'))['google_maps']}';
 
   /// Genera una ruta con openrouteservice (no la guarda).
   static Future<GeneratedRoute> Function(GenerateRequest r) generate =
