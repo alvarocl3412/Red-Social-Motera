@@ -198,23 +198,30 @@ class _FeedScreenState extends State<FeedScreen> with ReloadOnShow<FeedScreen> {
               builder: (context, c) {
                 // Phone-width column on tablets.
                 final side = c.maxWidth > 600 ? (c.maxWidth - 560) / 2 : 12.0;
+                // Las publicaciones van a todo el ancho (como en Instagram);
+                // el resto lleva margen a los lados.
+                _side = c.maxWidth > 600 ? 0 : side;
+                final edge = c.maxWidth > 600 ? side : 0.0;
                 return RefreshIndicator(
                   color: AppColors.accent,
                   onRefresh: _refresh,
                   child: ListView(
                     controller: _scroll,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(side, 4, side, 16),
+                    padding: EdgeInsets.fromLTRB(edge, 4, edge, 16),
                     children: [
-                      const _StoriesRow(),
+                      _pad(const _StoriesRow()),
                       if (_locationProblem != null && !_loading) ...[
                         const SizedBox(height: 10),
-                        _LocationNotice(
-                          problem: _locationProblem!,
-                          onRetry: _refresh,
+                        _pad(
+                          _LocationNotice(
+                            problem: _locationProblem!,
+                            onRetry: _refresh,
+                          ),
                         ),
                       ],
-                      ..._body(context),
+                      for (final w in _body(context))
+                        w is PostCard ? w : _pad(w),
                     ],
                   ),
                 );
@@ -225,6 +232,13 @@ class _FeedScreenState extends State<FeedScreen> with ReloadOnShow<FeedScreen> {
       ),
     );
   }
+
+  double _side = 12;
+
+  Widget _pad(Widget w) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: _side),
+    child: w,
+  );
 
   Widget _meetupCard(FeedMeetup item) => MeetupCard(
     key: ValueKey('meetup-${item.meetup.id}'),
@@ -294,7 +308,7 @@ class _FeedScreenState extends State<FeedScreen> with ReloadOnShow<FeedScreen> {
         ],
       ],
       for (final item in _items) ...[
-        const SizedBox(height: 14),
+        SizedBox(height: item is FeedPost ? 10 : 14),
         switch (item) {
           FeedPost(:final post) => PostCard(
             key: ValueKey('post-${post.id}'),

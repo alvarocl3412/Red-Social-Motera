@@ -4,7 +4,9 @@ import '../data/demo.dart';
 import '../theme/app_theme.dart';
 import 'ui.dart';
 
-/// Photo post in the feed: author, photo, like/comment and caption.
+/// Publicación al estilo Instagram: cabecera, foto(s) a todo el ancho,
+/// acciones, «N me gusta», texto que se despliega con «más» y enlace a los
+/// comentarios. Tocar la foto no abre nada; doble toque = «me gusta».
 class PostCard extends StatefulWidget {
   const PostCard({
     super.key,
@@ -16,6 +18,8 @@ class PostCard extends StatefulWidget {
   });
 
   final DemoPost post;
+
+  /// Abre los comentarios (icono de comentario y «Ver los N comentarios»).
   final VoidCallback? onOpen;
   final VoidCallback? onAuthor;
   final VoidCallback? onMore;
@@ -28,8 +32,28 @@ class PostCard extends StatefulWidget {
   State<PostCard> createState() => _PostCardState();
 }
 
-class _PostCardState extends State<PostCard> {
+class _PostCardState extends State<PostCard>
+    with SingleTickerProviderStateMixin {
   late bool _liked = widget.post.likedByMe;
+  bool _expanded = false;
+  int _page = 0;
+
+  /// Proporción (ancho / alto) de la primera foto, entre 4:5 y 1,91:1 como
+  /// en Instagram. Hasta saberla se usa 4:5.
+  double _ratio = 4 / 5;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  late final AnimationController _pop;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+  }
 
   // Al recargar (p. ej. el perfil tras dar «me gusta» en Inicio) llega la
   // publicación nueva con la misma clave: hay que coger su estado.
@@ -40,6 +64,46 @@ class _PostCardState extends State<PostCard> {
     // quité en otra pantalla, la recarga trae los mismos valores de antes
     // pero mi estado local ya no vale.
     if (!identical(old.post, widget.post)) _liked = widget.post.likedByMe;
+    if (old.post.image != widget.post.image) {
+      _page = 0;
+      _resolveRatio();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stream == null) _resolveRatio();
+  }
+
+  void _resolveRatio() {
+    _stopListening();
+    final image = widget.post.image;
+    if (image == null) return;
+    final provider = image.startsWith('http')
+        ? NetworkImage(image) as ImageProvider
+        : AssetImage(image);
+    _stream = provider.resolve(createLocalImageConfiguration(context));
+    _listener = ImageStreamListener((info, _) {
+      final w = info.image.width, h = info.image.height;
+      if (!mounted || w == 0 || h == 0) return;
+      final r = (w / h).clamp(4 / 5, 1.91);
+      if (r != _ratio) setState(() => _ratio = r);
+    }, onError: (_, _) {});
+    _stream!.addListener(_listener!);
+  }
+
+  void _stopListening() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopListening();
+    _pop.dispose();
+    super.dispose();
   }
 
   /// Número de «me gusta» sin contar el mío.
@@ -57,7 +121,10 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  int _page = 0;
+  void _doubleTapLike() {
+    _pop.forward(from: 0);
+    _setLiked(true);
+  }
 
   /// Varias fotos: se pasan deslizando, con puntos y «2/5» arriba.
   Widget _carousel(List<String> photos) => Stack(
@@ -83,27 +150,24 @@ class _PostCardState extends State<PostCard> {
           ),
         ),
       ),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 10,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < photos.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: i == _page ? 8 : 6,
-                height: i == _page ? 8 : 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i == _page ? AppColors.accent : Colors.white70,
-                ),
-              ),
-          ],
+    ],
+  );
+
+  /// Puntos debajo de la foto, como en Instagram.
+  Widget _dots(int count) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.symmetric(horizontal: 2.5),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: i == _page ? AppColors.accent : AppColors.textMuted,
+          ),
         ),
-      ),
     ],
   );
 
@@ -133,37 +197,117 @@ class _PostCardState extends State<PostCard> {
     return Image.asset(image, fit: BoxFit.cover);
   }
 
+  /// Moto grande que aparece y se desvanece al dar doble toque.
+  Widget _likePop() => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _pop,
+      builder: (_, _) {
+        final t = _pop.value;
+        if (t == 0 || t == 1) return const SizedBox.shrink();
+        final scale = t < .25 ? 0.6 + t / .25 * 0.6 : 1.2 - (t - .25) * 0.3;
+        final opacity = t < .7 ? 1.0 : (1 - (t - .7) / .3);
+        return Center(
+          child: Opacity(
+            opacity: opacity.clamp(0, 1),
+            child: Transform.scale(
+              scale: scale,
+              child: const Icon(
+                Icons.two_wheeler,
+                size: 110,
+                color: Colors.white,
+                shadows: [Shadow(blurRadius: 18, color: Colors.black54)],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
+  /// «autor texto» en 2 líneas; si no cabe, «… más» lo despliega aquí mismo.
+  Widget _caption(BuildContext context, DemoPost p) {
+    final style = bodyStyle(context, 14, height: 1.4);
+    final span = TextSpan(
+      style: style,
+      children: [
+        TextSpan(
+          text: '${p.author} ',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        TextSpan(text: p.text),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, c) {
+        final painter = TextPainter(
+          text: span,
+          maxLines: 2,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: c.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        painter.dispose();
+        if (_expanded || !overflows) return Text.rich(span);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _expanded = true),
+          child: Stack(
+            children: [
+              Text.rich(span, maxLines: 2, overflow: TextOverflow.clip),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  color: AppColors.background,
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    '… más',
+                    style: bodyStyle(
+                      context,
+                      14,
+                      height: 1.4,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.post;
-    return RCard(
-      radius: 18,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
-            child: Row(
-              children: [
-                Avatar(name: p.author, image: p.avatarUrl, size: 40),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InkWell(
-                    onTap: widget.onAuthor,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+    final likes = _othersLikes + (_liked ? 1 : 0);
+    final multi = p.photos.length > 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 2, 8),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: widget.onAuthor,
+                child: Avatar(name: p.author, image: p.avatarUrl, size: 34),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: widget.onAuthor,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.author,
+                        style: bodyStyle(context, 14, weight: FontWeight.w700),
+                      ),
+                      if (p.place.isNotEmpty)
                         Text(
-                          p.author,
-                          style: bodyStyle(
-                            context,
-                            15,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          '${p.place} · ${p.ago}',
+                          p.place,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: bodyStyle(
@@ -172,119 +316,134 @@ class _PostCardState extends State<PostCard> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Más opciones',
-                  onPressed: widget.onMore,
-                  icon: const Icon(
-                    Icons.more_horiz,
-                    color: AppColors.textSecondary,
-                  ),
+              ),
+              IconButton(
+                tooltip: 'Más opciones',
+                onPressed: widget.onMore,
+                icon: const Icon(
+                  Icons.more_horiz,
+                  color: AppColors.textSecondary,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          // Publicación solo con texto: sin hueco de foto.
-          if (p.image != null)
-            GestureDetector(
-              onTap: widget.onOpen,
-              onDoubleTap: () => _setLiked(true),
-              child: AspectRatio(
-                aspectRatio: 4 / 3.4,
-                child: p.photos.length > 1
-                    ? _carousel(p.photos)
-                    : _photo(p.image),
+        ),
+        // Publicación solo con texto: sin hueco de foto.
+        if (p.image != null)
+          GestureDetector(
+            onDoubleTap: _doubleTapLike,
+            child: AspectRatio(
+              aspectRatio: _ratio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  multi ? _carousel(p.photos) : _photo(p.image),
+                  _likePop(),
+                ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 4, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 12, 0),
+          child: SizedBox(
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
                 Row(
                   children: [
-                    TextButton.icon(
+                    IconButton(
+                      tooltip: _liked ? 'Quitar «me gusta»' : 'Me gusta',
                       onPressed: () => _setLiked(!_liked),
-                      style: TextButton.styleFrom(
-                        foregroundColor: _liked
-                            ? Colors.red
-                            : AppColors.textPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
                       icon: Icon(
                         _liked ? Icons.two_wheeler : Icons.two_wheeler_outlined,
-                        size: 22,
-                      ),
-                      label: Text(
-                        '${_othersLikes + (_liked ? 1 : 0)}',
-                        style: bodyStyle(context, 14, weight: FontWeight.w600),
+                        size: 26,
+                        color: _liked ? Colors.red : AppColors.textPrimary,
                       ),
                     ),
-                    TextButton.icon(
+                    IconButton(
+                      tooltip: 'Comentarios',
                       onPressed: widget.onOpen,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      icon: const Icon(Icons.mode_comment_outlined, size: 21),
-                      label: Text(
-                        '${p.comments}',
-                        style: bodyStyle(context, 14, weight: FontWeight.w600),
+                      icon: const Icon(
+                        Icons.mode_comment_outlined,
+                        size: 23,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    Expanded(
-                      child: p.routeKm == null
-                          ? const SizedBox.shrink()
-                          : Align(
-                              alignment: Alignment.centerRight,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: RColors.accentSoft,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  'Ruta adjunta · ${p.routeKm} km',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: bodyStyle(
-                                    context,
-                                    12,
-                                    color: RColors.accentLight,
-                                  ),
-                                ),
-                              ),
-                            ),
-                    ),
+                    const Spacer(),
+                    if (p.routeKm != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RColors.accentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Ruta · ${p.routeKm} km',
+                          maxLines: 1,
+                          style: bodyStyle(
+                            context,
+                            12,
+                            color: RColors.accentLight,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-                if (p.text != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8, top: 4),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${p.author} ',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          TextSpan(text: p.text),
-                        ],
-                      ),
-                      style: bodyStyle(context, 14, height: 1.45),
-                    ),
-                  ),
+                if (multi && p.image != null) _dots(p.photos.length),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (likes > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    likes == 1 ? '1 me gusta' : '$likes me gusta',
+                    style: bodyStyle(context, 14, weight: FontWeight.w700),
+                  ),
+                ),
+              if (p.text != null && p.text!.trim().isNotEmpty)
+                _caption(context, p),
+              if (p.comments > 0)
+                GestureDetector(
+                  onTap: widget.onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      p.comments == 1
+                          ? 'Ver el comentario'
+                          : 'Ver los ${p.comments} comentarios',
+                      style: bodyStyle(
+                        context,
+                        14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                child: Text(
+                  p.ago,
+                  style: bodyStyle(context, 12, color: AppColors.textMuted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
