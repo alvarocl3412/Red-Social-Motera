@@ -9,7 +9,6 @@ import '../../data/users_service.dart' show thousands;
 import '../../theme/app_theme.dart';
 import '../../widgets/ride_map.dart';
 import '../../widgets/ui.dart';
-import '../posts/create_post_screen.dart';
 
 /// 3e · Ruta terminada: name, stats, bike, new achievement, rating, type,
 /// visibility and Guardar / Publicar / Descartar.
@@ -102,14 +101,15 @@ class _RideSummaryScreenState extends State<RideSummaryScreen> {
       if (!mounted) return;
       final nav = Navigator.of(context);
       if (publish) {
-        nav.pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => CreatePostScreen(
-              route: '$_title · ${_km(_ride.km)} km',
-              routeId: routeId,
-            ),
-          ),
+        // La ruta sale en Rutas (Descubrir y Mis rutas), no en el Inicio:
+        // ya no se abre «Nueva publicación» al publicarla.
+        showSnack(
+          context,
+          routeId == null
+              ? 'Ruta guardada · ${_km(_ride.km)} km sumados'
+              : 'Ruta publicada · ${_km(_ride.km)} km sumados',
         );
+        nav.pop();
       } else {
         showSnack(
           context,
