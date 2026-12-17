@@ -6,6 +6,7 @@ import '../../data/messages_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/paged_list.dart';
 import '../../widgets/ui.dart';
+import '../posts/shared_post_preview.dart';
 import '../clubs/club_chat_screen.dart';
 import '../clubs/club_screen.dart' show ClubLogo;
 import '../search/search_users_screen.dart';
@@ -119,7 +120,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 context,
                 leading: Avatar(name: u.name, image: u.avatarUrl, size: 52),
                 name: u.name,
-                preview: ch.preview ?? '',
+                preview: sharedPostId(ch.preview) != null
+                    ? '📷 Publicación'
+                    : ch.preview ?? '',
                 time: _when(ch.lastAt),
                 unread: ch.unread ? 1 : 0,
                 dotOnly: true,

@@ -85,6 +85,10 @@ await call(B, 'GET', `/v1/users/${cc.id}/posts`)
 await call(A, 'GET', `/v1/users/${a.id}/followers`)
 const pa = await call(B, 'GET', `/v1/users/${a.id}`)
 if (pa.followers_count !== 1 || pa.relationship.following !== 'accepted') { failed++; console.log('✗ contadores de seguir', pa) }
+const ctB = await call(B, 'GET', '/v1/me/contacts')
+if (!ctB.items.some((u) => u.id === a.id) || !ctB.items.some((u) => u.id === cc.id)) { failed++; console.log('✗ contactos de B', ctB) }
+const ctA = await call(A, 'GET', `/v1/me/contacts?q=${encodeURIComponent(b.username)}`)
+if (ctA.items.length !== 1 || ctA.items[0].id !== b.id) { failed++; console.log('✗ contactos de A filtrados', ctA) }
 
 // --- Garaje ---
 const moto = await call(A, 'POST', '/v1/me/motorcycles', { brand: 'Honda', model: 'Africa Twin', year: 2022, displacement_cc: 1084, is_main: true, odometer_km: 18000 })

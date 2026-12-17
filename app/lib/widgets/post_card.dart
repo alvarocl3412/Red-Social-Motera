@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo.dart';
 import '../theme/app_theme.dart';
+import 'send_post_sheet.dart';
 import 'ui.dart';
 
 /// Publicación al estilo Instagram: cabecera, foto(s) a todo el ancho,
@@ -373,6 +374,19 @@ class _PostCardState extends State<PostCard>
                         color: AppColors.textPrimary,
                       ),
                     ),
+                    if (p.id != null)
+                      IconButton(
+                        tooltip: 'Enviar por chat',
+                        onPressed: () => sendPostToChat(context, p),
+                        icon: Transform.rotate(
+                          angle: -0.5,
+                          child: const Icon(
+                            Icons.send_outlined,
+                            size: 22,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
                     const Spacer(),
                     if (p.routeKm != null)
                       Container(

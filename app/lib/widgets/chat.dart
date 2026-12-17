@@ -15,7 +15,12 @@ class ChatBubble extends StatelessWidget {
     this.authorInitials,
     this.authorColor,
     this.photo,
+    this.attachment,
   });
+
+  /// Algo que va dentro de la burbuja en lugar del texto (p. ej. una
+  /// publicación compartida).
+  final Widget? attachment;
 
   final String text;
   final String time;
@@ -78,15 +83,21 @@ class ChatBubble extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          Text(
-            text,
-            style: bodyStyle(
-              context,
-              14.5,
-              color: mine ? Colors.white : AppColors.textPrimary,
-              height: 1.35,
+          if (attachment != null) ...[
+            const SizedBox(height: 4),
+            attachment!,
+            const SizedBox(height: 4),
+          ],
+          if (text.isNotEmpty)
+            Text(
+              text,
+              style: bodyStyle(
+                context,
+                14.5,
+                color: mine ? Colors.white : AppColors.textPrimary,
+                height: 1.35,
+              ),
             ),
-          ),
           const SizedBox(height: 2),
           Align(
             alignment: Alignment.centerRight,

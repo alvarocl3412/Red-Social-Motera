@@ -194,6 +194,42 @@ app.openapi(
   },
 )
 
+// ---------- Contactos (para enviar algo por chat) ----------
+app.openapi(
+  createRoute({
+    method: 'get',
+    path: '/v1/me/contacts',
+    tags: ['Seguir'],
+    summary: 'Gente a la que sigo o que me sigue (para compartir por chat)',
+    description:
+      'Sin repetir y sin bloqueados, por nombre. Con q filtra por nombre visible o usuario. ' +
+      'Primero los mutuos (nos seguimos), luego el resto.',
+    security: auth,
+    request: { query: z.object({ q: z.string().trim().max(50).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }) },
+    responses: { 200: json(z.object({ items: z.array(UserSummary) }).openapi('Contacts'), 'Contactos'), ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const q = c.req.valid('query')
+    const like = q.q ? likePattern(q.q) : null
+    const r = await c.env.DB.prepare(
+      `WITH rel AS (
+         SELECT following_id AS uid, 1 AS mine FROM follows WHERE follower_id = ?1 AND status = 'accepted'
+         UNION ALL
+         SELECT follower_id AS uid, 2 AS mine FROM follows WHERE following_id = ?1 AND status = 'accepted'
+       ), agg AS (SELECT uid, count(DISTINCT mine) AS n FROM rel GROUP BY uid)
+       SELECT ${USER_COLS}, agg.n FROM agg JOIN users u ON u.id = agg.uid
+       WHERE u.id <> ?1
+         AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = u.id) OR (blocker_id = u.id AND blocked_id = ?1))
+         AND (?2 IS NULL OR u.display_name LIKE ?2 ESCAPE '\\' OR u.username LIKE ?2 ESCAPE '\\')
+       ORDER BY agg.n DESC, lower(coalesce(u.display_name, u.username)) LIMIT ?3`,
+    )
+      .bind(me.id, like, q.limit)
+      .all<Row>()
+    return c.json({ items: (await Promise.all(r.results.map((u) => userSummary(c, u)))) as any[] }, 200)
+  },
+)
+
 // ---------- Solicitudes ----------
 app.openapi(
   createRoute({

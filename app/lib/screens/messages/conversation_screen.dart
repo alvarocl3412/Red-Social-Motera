@@ -11,6 +11,7 @@ import '../../data/users_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/chat.dart';
 import '../../widgets/ui.dart';
+import '../posts/shared_post_preview.dart';
 import '../profile/other_profile_screen.dart';
 
 /// 7b · Conversación privada. Se abre con un chat que ya existe o con la
@@ -269,7 +270,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         children: [
                           if (newDay) DayDivider(_day(m.at)),
                           ChatBubble(
-                            text: m.text ?? '',
+                            text: sharedPostId(m.text) == null
+                                ? m.text ?? ''
+                                : '',
+                            attachment: sharedPostId(m.text) == null
+                                ? null
+                                : SharedPostPreview(
+                                    postId: sharedPostId(m.text)!,
+                                  ),
                             time: _time(m.at),
                             mine: m.senderId == me,
                             photo: m.imageUrl,
