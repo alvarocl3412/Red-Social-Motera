@@ -28,7 +28,19 @@ class DemoMeetup {
     this.clubId,
     this.routeId,
     this.liveState = 'not_started',
+    this.checkedIn = false,
+    this.checkedInCount = 0,
+    this.closed = false,
   });
+
+  /// He hecho check-in con GPS en la salida (cuento como asistente).
+  final bool checkedIn;
+
+  /// Cuántos han hecho check-in.
+  final int checkedInCount;
+
+  /// Cerrada: asistencias contadas y logros repartidos.
+  final bool closed;
 
   /// not_started | in_progress (el organizador la ha iniciado) | finished.
   final String liveState;

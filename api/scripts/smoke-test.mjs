@@ -114,7 +114,7 @@ const feed = await call(B, 'GET', '/v1/feed')
 if (!feed.items.some((x) => x.kind === 'post' && x.post?.id === post.id)) { failed++; console.log('✗ el feed de B debe tener el post de A') }
 // Quien no sigue a nadie ve después las publicaciones de cuentas públicas (paginando de 1 en 1, sin repetir)
 const D = `dani${run}`
-await call(D, 'POST', '/v1/auth/register', { username: `dani_${run}`, display_name: 'Dani', birth_date: '1992-01-01', province_id: 28 })
+const dd = await call(D, 'POST', '/v1/auth/register', { username: `dani_${run}`, display_name: 'Dani', birth_date: '1992-01-01', province_id: 28 })
 {
   const seen = []
   let cursor = null
@@ -371,7 +371,7 @@ const achA = await call(B, 'GET', `/v1/users/${a.id}/achievements`)
 const allAch = await call(A, 'GET', '/v1/achievements')
 if (allAch.items.length !== 21) { failed++; console.log('✗ 21 logros en total', allAch.items.length) }
 if (allAch.items[2]?.code !== 'km_5000') { failed++; console.log('✗ orden de logros', allAch.items.slice(0, 4).map((x) => x.code)) }
-if (!achA.items.some((x) => x.code === 'first_meetup_organized')) { failed++; console.log('✗ logro Organizador', achA.items.map((x) => x.code)) }
+if (achA.items.some((x) => x.code === 'first_meetup_organized')) { failed++; console.log('✗ el logro Organizador solo se da al cerrar una quedada iniciada') }
 if (achA.items.some((x) => x.code === 'km_1000')) { failed++; console.log('✗ km_1000 no debería estar con 320 km') }
 
 const storyKey = await upload(A, 'story', 'video/mp4')
@@ -475,15 +475,46 @@ if (process.env.ADMIN_UID) {
     meeting_point_name: 'Gasolinera', meeting_point_city: 'Collado Villalba', meeting_point_province: 'Madrid', meeting_point_lat: 40.63, meeting_point_lng: -4.01,
   })
   await call(B, 'PUT', `/v1/meetups/${today.id}/attendance`, { response: 'going' })
+  const here = { lat: 40.6315, lng: -4.0105, accuracy_m: 12 } // a ~80 m de la salida
+  const far = { lat: 40.66, lng: -4.01, accuracy_m: 12 } // a ~3 km
   const livePath = (id) => `/v1/meetups/${id}/live`
   // Hasta que el organizador no la inicia, no hay directo
   if (today.live_state !== 'not_started') { failed++; console.log('✗ quedada sin iniciar', today.live_state) }
   await call(B, 'GET', livePath(today.id), null, 403)
-  await call(B, 'POST', `/v1/meetups/${today.id}/start`, null, 403) // solo el organizador
-  await call(A, 'POST', `/v1/meetups/${meetup.id}/start`, null, 400) // dentro de 7 días: demasiado pronto
+  await call(B, 'POST', `/v1/meetups/${today.id}/start`, here, 403) // solo el organizador
+  await call(A, 'POST', `/v1/meetups/${meetup.id}/start`, here, 400) // dentro de 7 días: demasiado pronto
   await call(A, 'POST', `/v1/meetups/${today.id}/finish`, null, 400) // no está en curso
-  const started = await call(A, 'POST', `/v1/meetups/${today.id}/start`)
-  if (started?.live_state !== 'in_progress' || !started.started_at) { failed++; console.log('✗ iniciar quedada', started) }
+  await call(A, 'POST', `/v1/meetups/${today.id}/start`, null, 400) // sin GPS
+  await call(A, 'POST', `/v1/meetups/${today.id}/start`, far, 400) // lejos de la salida
+  await call(A, 'POST', `/v1/meetups/${today.id}/start`, { ...here, accuracy_m: 900 }, 400) // GPS poco preciso
+  await call(B, 'POST', `/v1/meetups/${today.id}/checkin`, here, 400) // aún sin iniciar
+  const started = await call(A, 'POST', `/v1/meetups/${today.id}/start`, here)
+  if (started?.live_state !== 'in_progress' || !started.started_at || !started.checked_in || started.checked_in_count !== 1) { failed++; console.log('✗ iniciar quedada', started) }
+  // Sin duración ni ruta: hora + 4 h + 2 h
+  if (started?.closes_at !== today.starts_at + 6 * 3600) { failed++; console.log('✗ cierre automático', started?.closes_at, today.starts_at) }
+  await call(A, 'PATCH', `/v1/meetups/${today.id}`, { meeting_point_lat: 40.7 }, 400) // iniciada: no se cambia el lugar
+  await call(A, 'PATCH', `/v1/meetups/${today.id}`, { duration_min: 120 })
+  const moved = await call(A, 'GET', `/v1/meetups/${today.id}`)
+  if (moved.closes_at !== today.starts_at + 4 * 3600) { failed++; console.log('✗ cambiar la duración mueve el cierre', moved.closes_at) }
+  // Otra quedada del mismo organizador: no dos a la vez, ni en otro sitio enseguida
+  const other = await call(A, 'POST', '/v1/meetups', {
+    title: 'Otra salida', starts_at: Math.floor(Date.now() / 1000) + 900,
+    meeting_point_name: 'Plaza', meeting_point_city: 'Segovia', meeting_point_lat: 40.95, meeting_point_lng: -4.12,
+  })
+  const atOther = { lat: 40.9502, lng: -4.1201, accuracy_m: 10 }
+  await call(A, 'POST', `/v1/meetups/${other.id}/start`, atOther, 409) // ya tiene otra iniciada
+  // Check-in de los apuntados
+  await call(B, 'POST', `/v1/meetups/${today.id}/checkin`, far, 400)
+  await call(D, 'POST', `/v1/meetups/${today.id}/checkin`, here, [403, 404]) // no apuntado
+  await call(D, 'PUT', `/v1/meetups/${today.id}/attendance`, { response: 'maybe' })
+  const ck = await call(B, 'POST', `/v1/meetups/${today.id}/checkin`, here)
+  if (!ck.checked_in || ck.checked_in_count !== 2) { failed++; console.log('✗ check-in', ck) }
+  await call(D, 'POST', `/v1/meetups/${today.id}/checkin`, here)
+  // D graba una ruta corta durante la quedada (1 km; sin ruta en la quedada hacen falta 10 km): no cuenta
+  {
+    const t = Math.floor(Date.now() / 1000)
+    await call(D, 'POST', '/v1/rides', { distance_m: 1000, duration_s: 120, started_at: t - 120, ended_at: t, track_key: await upload(D, 'track', 'application/json') })
+  }
   const myLive = await call(B, 'GET', '/v1/me/meetups')
   if (myLive.items.find((m) => m.id === today.id)?.live_state !== 'in_progress') { failed++; console.log('✗ en curso en mis quedadas') }
   await call(A, 'GET', livePath(today.id), null, 426) // sin WebSocket
@@ -545,23 +576,29 @@ if (process.env.ADMIN_UID) {
     wa2.send(JSON.stringify({ type: 'pos', lat: 40.64, lng: -4.0 }))
     await wb3.next('pos')
     const fin = await call(A, 'POST', `/v1/meetups/${today.id}/finish`)
-    check(fin?.live_state === 'finished' && fin.ended_at, 'finalizar quedada', fin)
+    check(fin?.live_state === 'finished' && fin.ended_at && fin.closed_at, 'finalizar quedada', fin)
     check((await wb3.next('ended')) != null, 'al finalizar todos reciben «ended»')
     // El servidor manda el cierre 4001 (el cliente lo ve en «closing» aunque el TCP tarde en cerrarse)
     await new Promise((r) => setTimeout(r, 500))
     check(wb3.readyState >= 2, 'al finalizar se cierra la conexión', wb3.readyState)
     await call(B, 'GET', livePath(today.id), null, 403)
-    const again = await call(A, 'POST', `/v1/meetups/${today.id}/start`) // reanudar si se finalizó por error
-    check(again?.live_state === 'in_progress', 'volver a iniciar', again)
-    const wb4 = await open(B, today.id)
-    const hb4 = await wb4.next('hello')
-    check(hb4 && hb4.positions.length === 0, 'al reanudar no quedan posiciones viejas', hb4)
-    for (const w of [wa2, wb2, wb4]) w.close()
+    await call(A, 'POST', `/v1/meetups/${today.id}/start`, here, 400) // cerrada: no se vuelve a iniciar
+    await call(A, 'POST', `/v1/meetups/${today.id}/finish`, null, 400)
+    await call(B, 'POST', `/v1/meetups/${today.id}/checkin`, here, 400) // ya cerrada
+    // Logros al cerrar: organizar (A) y asistir (B, con check-in); D grabó muy poco
+    const codes = async (uid, who) => (await call(uid, 'GET', `/v1/users/${who}/achievements`)).items.map((x) => x.code)
+    check((await codes(B, a.id)).includes('first_meetup_organized'), 'logro Organizador al cerrar')
+    check((await codes(A, b.id)).includes('first_meetup'), 'logro Primera quedada con check-in')
+    check(!(await codes(A, dd.id)).includes('first_meetup'), 'grabación demasiado corta: no cuenta como asistencia')
+    // Otra quedada en otro sitio justo después: imposible llegar tan rápido
+    await call(A, 'POST', `/v1/meetups/${other.id}/start`, atOther, 409)
+    for (const w of [wa2, wb2]) w.close()
   } catch (e) {
     failed++
     console.log('✗ directo:', e.message)
   }
-  await call(A, 'DELETE', `/v1/meetups/${today.id}`, null, 204)
+  await call(A, 'DELETE', `/v1/meetups/${today.id}`, null, 400) // ya terminada
+  await call(A, 'DELETE', `/v1/meetups/${other.id}`, null, 204)
 }
 
 // --- Limpieza ---

@@ -1,6 +1,5 @@
 import type { Context } from 'hono'
 import type { AppEnv } from '../env'
-import { now } from './ids'
 import { notify } from './notify'
 
 /**
@@ -11,12 +10,14 @@ export async function checkAchievements(c: Context<AppEnv>, userId: string): Pro
   const db = c.env.DB
   await db
     .prepare(
+      // Solo cuentan las asistencias validadas al cerrar la quedada (check-in
+      // con GPS en la salida); apuntarse sin ir no suma.
       `UPDATE users SET meetups_attended_count = (
-         SELECT count(*) FROM meetup_attendees ma JOIN meetups m ON m.id = ma.meetup_id
-         WHERE ma.user_id = ?1 AND ma.response = 'going' AND m.status = 'scheduled' AND m.starts_at <= ?2
+         SELECT count(*) FROM meetup_checkins ci JOIN meetups m ON m.id = ci.meetup_id
+         WHERE ci.user_id = ?1 AND ci.counted = 1 AND m.status = 'scheduled' AND m.closed_at IS NOT NULL
        ) WHERE id = ?1`,
     )
-    .bind(userId, now())
+    .bind(userId)
     .run()
 
   // Hora de Madrid aproximada: +2 h de abril a octubre (verano), +1 h el resto.
@@ -34,7 +35,7 @@ export async function checkAchievements(c: Context<AppEnv>, userId: string): Pro
                           OR ${madridHour('r.ended_at')} >= 22 OR ${madridHour('r.ended_at')} < 5)) AS night_ride,
               EXISTS (SELECT 1 FROM routes WHERE user_id = u.id
                         AND rating_count >= 5 AND rating_sum >= 4 * rating_count) AS top_rated,
-              EXISTS (SELECT 1 FROM meetups WHERE organizer_id = u.id AND status = 'scheduled') AS organized,
+              EXISTS (SELECT 1 FROM meetups WHERE organizer_id = u.id AND status = 'scheduled' AND closed_at IS NOT NULL) AS organized,
               EXISTS (SELECT 1 FROM clubs WHERE created_by = u.id) AS founded_club,
               EXISTS (SELECT 1 FROM trips t WHERE t.user_id = u.id AND t.status = 'closed'
                         AND (SELECT count(DISTINCT day_number) FROM rides WHERE trip_id = t.id) >= 2) AS multi_day

@@ -1,4 +1,5 @@
 import { measureStorage } from './lib/storage-cap'
+import { closeExpiredMeetups } from './lib/meetup-close'
 import { swaggerUI } from '@hono/swagger-ui'
 import type { AppEnv, Bindings } from './env'
 import { ApiError, fromDbError } from './lib/errors'
@@ -131,9 +132,14 @@ const noMedia = {
 } as unknown as R2Bucket
 const withMedia = (env: Bindings): Bindings => (env.MEDIA ? env : { ...env, MEDIA: noMedia })
 
+const QUARTER_CRON = '*/15 * * * *'
+
 export default {
   fetch: (req: Request, env: Bindings, ctx: ExecutionContext) => app.fetch(req, withMedia(env), ctx),
-  scheduled: async (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+  scheduled: async (event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+    // Cada 15 min: cerrar las quedadas pasadas de su duración + 2 h (y dar sus logros)
+    ctx.waitUntil(closeExpiredMeetups({ env: withMedia(env), executionCtx: ctx }).catch((e) => console.error('close_meetups', e)))
+    if (event.cron === QUARTER_CRON) return
     ctx.waitUntil(dailyCleanup(withMedia(env)))
     ctx.waitUntil(snapshotUsers(env))
   },

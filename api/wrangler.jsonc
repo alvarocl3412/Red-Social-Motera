@@ -42,7 +42,7 @@
   ],
 
   // Limpieza diaria a las 03:30 UTC: historias caducadas, notificaciones de más de 90 días
-  "triggers": { "crons": ["30 3 * * *"] },
+  "triggers": { "crons": ["30 3 * * *", "*/15 * * * *"] }, // diario: limpieza; cada 15 min: cerrar quedadas
 
   // Valores no secretos. Los secretos van con `npx wrangler secret put NOMBRE`
   // (ver README). En local se sobrescriben con .dev.vars

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rodada/data/demo.dart';
 import 'package:rodada/data/live_location.dart';
+import 'package:rodada/data/location_service.dart' show LatLng, LocationResult;
 import 'package:rodada/data/meetups_service.dart';
 import 'package:rodada/data/ride_recorder.dart' show GpsFix;
 import 'package:rodada/screens/meetups/live_map_screen.dart';
@@ -69,6 +70,7 @@ DemoMeetup _meetup({
   DateTime? startsAt,
   String organizer = 'otro',
   String live = 'not_started',
+  bool checkedIn = false,
 }) => DemoMeetup(
   id: 'm1',
   title: 'Ruta por la costa',
@@ -83,6 +85,8 @@ DemoMeetup _meetup({
   organizerId: organizer,
   myResponse: response,
   liveState: live,
+  checkedIn: checkedIn,
+  checkedInCount: checkedIn ? 2 : 1,
   startsAt: startsAt ?? DateTime.now().add(const Duration(minutes: 30)),
   lat: 43.46,
   lng: -3.8,
@@ -93,6 +97,8 @@ void main() {
   late StreamController<GpsFix> gps;
 
   setUp(() {
+    MeetupDetailScreen.locate = () async =>
+        const LocationResult.ok(LatLng(43.4601, -3.8001));
     installFakeApi();
     RideMap.showTiles = false;
     sockets = [];
@@ -234,9 +240,21 @@ void main() {
     expect(find.text('Ver mapa ›'), findsOneWidget);
     expect(find.text('Finalizar quedada'), findsNothing);
 
+    // Check-in con el GPS en la salida.
+    (String, double, double)? checked;
+    MeetupsApi.checkIn = (id, lat, lng) async {
+      checked = (id, lat, lng);
+      return _meetup(response: 'going', live: 'in_progress', checkedIn: true);
+    };
+    await tester.tap(find.text('Estoy en la salida'));
+    await tester.pumpAndSettle();
+    expect(checked, ('m1', 43.4601, -3.8001));
+    expect(find.text('Check-in hecho: cuentas como asistente'), findsOneWidget);
+    expect(find.text('Estoy en la salida'), findsNothing);
+
     // Organizador: inicia…
     String? started;
-    MeetupsApi.start = (id) async {
+    MeetupsApi.start = (id, lat, lng) async {
       started = id;
       return _meetup(response: 'going', organizer: 'me', live: 'in_progress');
     };
@@ -244,6 +262,10 @@ void main() {
     await tester.tap(find.text('Iniciar quedada').last);
     await tester.pumpAndSettle();
     expect(started, 'm1');
+    expect(
+      find.text('Estoy en la salida'),
+      findsNothing,
+    ); // el organizador ya cuenta
     expect(find.text('Quedada en curso'), findsOneWidget);
 
     // …y finaliza (con confirmación).
@@ -258,7 +280,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(finished, 'm1');
     expect(find.text('Quedada terminada'), findsOneWidget);
-    expect(find.text('Volver a iniciar'), findsOneWidget);
+    // Cerrada: ya no se puede volver a iniciar.
+    expect(find.text('Iniciar quedada'), findsNothing);
   });
 
   testWidgets('Mapa en directo: ver al grupo y compartir tras avisar', (

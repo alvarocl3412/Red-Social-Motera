@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart' as ll;
 
 import '../../data/demo.dart';
 import '../../data/live_location.dart';
+import '../../data/location_service.dart';
 import '../../data/meetups_service.dart';
 import '../../data/session.dart';
 import '../../data/share_links.dart';
@@ -49,6 +50,11 @@ class MeetupDetailScreen extends StatefulWidget {
 
   /// Lo que ya se conoce (de la tarjeta) mientras carga.
   final DemoMeetup? initial;
+
+  /// Ubicación precisa para iniciar la quedada o hacer check-in (los tests
+  /// la sustituyen).
+  static Future<LocationResult> Function() locate = () =>
+      currentLocation(wait: 10);
 
   @override
   State<MeetupDetailScreen> createState() => _MeetupDetailScreenState();
@@ -132,6 +138,9 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       clubId: m.clubId,
       routeId: m.routeId,
       liveState: m.liveState,
+      checkedIn: m.checkedIn,
+      checkedInCount: m.checkedInCount,
+      closed: m.closed,
     );
   }
 
@@ -188,14 +197,52 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
 
   bool _liveBusy = false;
 
-  /// Organizador: «Iniciar quedada». Los apuntados ya pueden compartir.
+  /// Posición del GPS para iniciar o hacer check-in; si no hay, avisa y
+  /// devuelve null.
+  Future<LatLng?> _here() async {
+    final r = await MeetupDetailScreen.locate();
+    if (r.position != null) return r.position;
+    if (mounted) {
+      showSnack(context, switch (r.problem!) {
+        LocationProblem.serviceOff =>
+          'Activa la ubicación del móvil para comprobar que estás en la salida.',
+        LocationProblem.denied || LocationProblem.deniedForever =>
+          'MotoVerse necesita tu ubicación para comprobar que estás en la salida.',
+        LocationProblem.unavailable =>
+          'No se encuentra el GPS. Prueba de nuevo al aire libre.',
+      });
+    }
+    return null;
+  }
+
+  /// Organizador: «Iniciar quedada» desde el punto de salida. Los apuntados
+  /// ya pueden hacer check-in y compartir su ubicación.
   Future<void> _startLive() async {
     setState(() => _liveBusy = true);
     try {
-      final m = await MeetupsApi.start(_id!);
+      final p = await _here();
+      if (p == null) return;
+      final m = await MeetupsApi.start(_id!, p.lat, p.lng);
       if (!mounted) return;
       setState(() => _m = _keepDistance(m));
       showSnack(context, 'Quedada iniciada. Hemos avisado a los apuntados.');
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e));
+    } finally {
+      if (mounted) setState(() => _liveBusy = false);
+    }
+  }
+
+  /// Apuntado: «Estoy en la salida» (check-in con el GPS).
+  Future<void> _checkIn() async {
+    setState(() => _liveBusy = true);
+    try {
+      final p = await _here();
+      if (p == null) return;
+      final m = await MeetupsApi.checkIn(_id!, p.lat, p.lng);
+      if (!mounted) return;
+      setState(() => _m = _keepDistance(m));
+      showSnack(context, 'Check-in hecho: cuentas como asistente.');
     } catch (e) {
       if (mounted) showSnack(context, errorText(e));
     } finally {
@@ -209,7 +256,9 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       context,
       title: 'Finalizar quedada',
       message:
-          'Todos dejarán de compartir su ubicación y se cerrará el mapa en directo.',
+          'Todos dejarán de compartir su ubicación y se cerrará el mapa en directo. '
+          'Se contarán como asistentes los que hicieron check-in y se darán los logros. '
+          'No se puede volver a iniciar.',
       confirm: 'Finalizar',
     );
     if (!ok || !mounted) return;
@@ -220,7 +269,7 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
       if (a != null && a.meetupId == _id) a.close();
       if (!mounted) return;
       setState(() => _m = _keepDistance(m));
-      showSnack(context, 'Quedada finalizada.');
+      showSnack(context, 'Quedada finalizada. Asistencias contadas.');
     } catch (e) {
       if (mounted) showSnack(context, errorText(e));
     } finally {
@@ -363,6 +412,7 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
                           busy: _liveBusy,
                           onStart: _startLive,
                           onFinish: _finishLive,
+                          onCheckIn: _checkIn,
                         ),
                       if (m.hasRoute)
                         const _InfoRow(
@@ -512,12 +562,14 @@ class _LiveCard extends StatelessWidget {
     required this.busy,
     required this.onStart,
     required this.onFinish,
+    required this.onCheckIn,
   });
   final DemoMeetup meetup;
   final bool organizer;
   final bool busy;
   final VoidCallback onStart;
   final VoidCallback onFinish;
+  final VoidCallback onCheckIn;
 
   void _openMap(BuildContext context) => push(
     context,
@@ -546,13 +598,14 @@ class _LiveCard extends StatelessWidget {
               : 'Mira en el mapa dónde va cada uno y comparte tu ubicación';
         } else if (meetup.finished) {
           title = 'Quedada terminada';
-          text = organizer
-              ? 'Si la finalizaste por error, puedes volver a iniciarla.'
-              : 'Ya no se comparte la ubicación.';
+          final n = meetup.checkedInCount;
+          text = meetup.checkedIn
+              ? 'Asististe: hiciste check-in en la salida.'
+              : '$n ${n == 1 ? 'motero hizo' : 'moteros hicieron'} check-in en la salida.';
         } else {
           title = organizer ? 'Iniciar quedada' : 'Ubicación en directo';
           text = organizer
-              ? 'Cuando salgáis, iníciala: los apuntados podrán compartir su ubicación en directo y les llegará un aviso.'
+              ? 'Iníciala en el punto de salida (a menos de 500 m): los apuntados podrán hacer check-in y compartir su ubicación.'
               : 'Disponible cuando el organizador inicie la quedada';
         }
         return Padding(
@@ -606,7 +659,53 @@ class _LiveCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (organizer) ...[
+                if (live && !organizer) ...[
+                  const SizedBox(height: 12),
+                  meetup.checkedIn
+                      ? Row(
+                          children: [
+                            const Icon(
+                              Icons.verified,
+                              color: AppColors.accent,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Check-in hecho: cuentas como asistente',
+                                style: bodyStyle(
+                                  context,
+                                  13,
+                                  weight: FontWeight.w600,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            PrimaryButton(
+                              label: 'Estoy en la salida',
+                              icon: Icons.where_to_vote_outlined,
+                              loading: busy,
+                              onPressed: onCheckIn,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Haz check-in en el punto de salida para que cuente tu asistencia.',
+                              textAlign: TextAlign.center,
+                              style: bodyStyle(
+                                context,
+                                12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                ],
+                if (organizer && !meetup.finished) ...[
                   const SizedBox(height: 12),
                   live
                       ? SecondaryButton(
@@ -615,9 +714,7 @@ class _LiveCard extends StatelessWidget {
                           onPressed: busy ? null : onFinish,
                         )
                       : PrimaryButton(
-                          label: meetup.finished
-                              ? 'Volver a iniciar'
-                              : 'Iniciar quedada',
+                          label: 'Iniciar quedada',
                           icon: Icons.play_arrow_rounded,
                           loading: busy,
                           onPressed: onStart,

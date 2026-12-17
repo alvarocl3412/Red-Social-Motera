@@ -10,7 +10,8 @@ import { newRouter } from '../lib/router'
 import type { Row } from '../lib/types'
 import { auth, body, errors, Id, IdParam, json, Lat, Lng, noContent, PageBody, PageQuery, Paginated, Timestamp, UserSummary } from '../schemas/common'
 import { Comment, CommentBody } from '../schemas/posts'
-import { IN_PROGRESS_SQL, LIVE_AFTER_S, LIVE_BEFORE_S, liveState } from '../live/window'
+import { CLOSE_MARGIN_S, DEFAULT_DURATION_S, IN_PROGRESS_SQL, LIVE_AFTER_S, LIVE_BEFORE_S, closesAt, liveState } from '../live/window'
+import { CHECKIN_RADIUS_M, closeMeetup, distanceM } from '../lib/meetup-close'
 
 const app = newRouter()
 
@@ -40,6 +41,11 @@ const Meetup = z
     }),
     started_at: Timestamp.nullable(),
     ended_at: Timestamp.nullable(),
+    duration_min: z.number().nullable().openapi({ description: 'Duración estimada en minutos (null = la de la ruta o 4 h)' }),
+    closes_at: Timestamp.nullable().openapi({ description: 'Si está iniciada: cuándo se cerrará sola (duración estimada + 2 h)' }),
+    closed_at: Timestamp.nullable().openapi({ description: 'Cerrada: asistencias contadas y logros repartidos' }),
+    checked_in: z.boolean().openapi({ description: 'He hecho check-in con GPS en la salida (cuento como asistente)' }),
+    checked_in_count: z.number().openapi({ description: 'Cuántos han hecho check-in' }),
     distance_km: z.number().nullable().openapi({ description: 'Distancia desde la ubicación actual del móvil (lat/lng enviados). null si no se mandó ubicación' }),
     created_at: Timestamp,
   })
@@ -59,6 +65,7 @@ const MeetupBody = z
     club_id: Id.nullish(),
     visibility: z.enum(['followers', 'public']).default('public'),
     max_attendees: z.number().int().positive().max(1000).nullish(),
+    duration_min: z.number().int().min(30).max(1440).nullish().openapi({ description: 'Duración estimada (minutos). Sin ella: la de la ruta o 4 h' }),
   })
   .openapi('MeetupBody')
 
@@ -75,8 +82,37 @@ const MeetupPatch = z
     route_id: Id.nullable().optional(),
     visibility: z.enum(['followers', 'public']).optional(),
     max_attendees: z.number().int().positive().max(1000).nullable().optional(),
+    duration_min: z.number().int().min(30).max(1440).nullable().optional(),
   })
   .openapi('MeetupPatch')
+
+const GpsBody = z
+  .object({
+    lat: Lat,
+    lng: Lng,
+    accuracy_m: z.number().min(0).max(100000).optional().openapi({ description: 'Precisión del GPS en metros' }),
+  })
+  .openapi('GpsBody')
+
+/** Precisión mínima del GPS para iniciar o hacer check-in. */
+const MAX_ACCURACY_M = 150
+
+/** Comprueba que [g] está a menos de 500 m del punto de salida de [m]; devuelve la distancia en metros. */
+function nearMeetingPoint(m: Row, g: { lat: number; lng: number; accuracy_m?: number }, who: 'start' | 'checkin') {
+  if (g.accuracy_m !== undefined && g.accuracy_m > MAX_ACCURACY_M) {
+    throw badRequest('GPS_INACCURATE', 'El GPS no es lo bastante preciso. Espera unos segundos al aire libre y vuelve a probar.')
+  }
+  const d = Math.round(distanceM(g.lat, g.lng, m.meeting_point_lat, m.meeting_point_lng))
+  if (d > CHECKIN_RADIUS_M) {
+    throw badRequest(
+      'TOO_FAR',
+      who === 'start'
+        ? `Tienes que estar en el punto de salida para iniciar la quedada (estás a ${d >= 1000 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d} m`}; máximo ${CHECKIN_RADIUS_M} m).`
+        : `Tienes que estar en el punto de salida para hacer check-in (estás a ${d >= 1000 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d} m`}; máximo ${CHECKIN_RADIUS_M} m).`,
+    )
+  }
+  return d
+}
 
 const MeetupSearchBody = z
   .object({
@@ -117,6 +153,13 @@ async function presentMeetups(c: any, rows: Row[], viewerId: string, near?: { la
     .bind(viewerId, ...ids)
     .all()
   const resp = new Map((mine.results as Row[]).map((r) => [r.meetup_id, r.response]))
+  const ci = await c.env.DB.prepare(
+    `SELECT meetup_id, count(*) AS n, max(user_id = ?) AS mine FROM meetup_checkins
+     WHERE meetup_id IN (${ids.map(() => '?').join(',')}) GROUP BY meetup_id`,
+  )
+    .bind(viewerId, ...ids)
+    .all()
+  const checks = new Map((ci.results as Row[]).map((r) => [r.meetup_id, r]))
   return Promise.all(
     rows.map(async (m) => ({
       id: m.id,
@@ -141,6 +184,11 @@ async function presentMeetups(c: any, rows: Row[], viewerId: string, near?: { la
       live_state: m.status === 'cancelled' ? 'not_started' : liveState(m as any),
       started_at: m.started_at ?? null,
       ended_at: m.ended_at ?? null,
+      duration_min: m.duration_min ?? null,
+      closes_at: m.started_at ? closesAt(m as any) : null,
+      closed_at: m.closed_at ?? null,
+      checked_in: !!checks.get(m.id)?.mine,
+      checked_in_count: checks.get(m.id)?.n ?? 0,
       distance_km: near ? Math.round(haversineKm(near.lat, near.lng, m.meeting_point_lat, m.meeting_point_lng) * 10) / 10 : null,
       created_at: m.created_at,
     })),
@@ -192,11 +240,11 @@ async function loadMeetup(c: any, id: string, viewerId: string) {
 }
 
 /** Avisa a todos los que van (o quizá) a una quedada */
-async function notifyAttendees(c: any, meetupId: string, actorId: string, type: 'meetup_update' | 'meetup_cancelled') {
+async function notifyAttendees(c: any, meetupId: string, actorId: string, type: 'meetup_update' | 'meetup_cancelled', detail?: string) {
   const r = await c.env.DB.prepare("SELECT user_id FROM meetup_attendees WHERE meetup_id = ? AND response IN ('going', 'maybe')")
     .bind(meetupId)
     .all()
-  for (const a of r.results as Row[]) await notify(c, { userId: a.user_id, actorId, type, targetType: 'meetup', targetId: meetupId })
+  for (const a of r.results as Row[]) await notify(c, { userId: a.user_id, actorId, type, targetType: 'meetup', targetId: meetupId, detail })
 }
 
 // ---------- Búsqueda ----------
@@ -347,12 +395,12 @@ app.openapi(
       db
         .prepare(
           `INSERT INTO meetups (id, organizer_id, title, description, starts_at, meeting_point_name, meeting_point_city, meeting_point_province,
-             meeting_point_lat, meeting_point_lng, route_id, club_id, visibility, max_attendees, going_count)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+             meeting_point_lat, meeting_point_lng, route_id, club_id, visibility, max_attendees, duration_min, going_count)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         )
         .bind(id, me.id, b.title, b.description ?? null, b.starts_at, b.meeting_point_name, b.meeting_point_city, b.meeting_point_province ?? null,
           b.meeting_point_lat, b.meeting_point_lng,
-          b.route_id ?? null, b.club_id ?? null, b.visibility, b.max_attendees ?? null),
+          b.route_id ?? null, b.club_id ?? null, b.visibility, b.max_attendees ?? null, b.duration_min ?? null),
       db.prepare("INSERT INTO meetup_attendees (meetup_id, user_id, response) VALUES (?, ?, 'going')").bind(id, me.id),
     ])
     await checkAchievements(c, me.id)
@@ -396,6 +444,14 @@ app.openapi(
     const m = await loadMeetup(c, id, me.id)
     if (m.organizer_id !== me.id) throw notFound()
     if (m.status === 'cancelled') throw badRequest('CANCELLED', 'La quedada está cancelada.')
+    const changesTime = b.starts_at !== undefined && b.starts_at !== m.starts_at
+    const changesPlace = (
+      ['meeting_point_name', 'meeting_point_city', 'meeting_point_province', 'meeting_point_lat', 'meeting_point_lng'] as const
+    ).some((k) => b[k] !== undefined && b[k] !== m[k])
+    if (m.started_at && (changesTime || changesPlace)) {
+      throw badRequest('ALREADY_STARTED', 'La quedada ya está iniciada: no se puede cambiar la hora ni el lugar.')
+    }
+    if (m.closed_at) throw badRequest('ALREADY_CLOSED', 'La quedada ya ha terminado.')
     if (b.starts_at !== undefined && b.starts_at < now()) throw badRequest('PAST_DATE', 'La quedada tiene que ser en el futuro.')
     if (b.route_id) {
       const route = await db.prepare('SELECT * FROM routes WHERE id = ?').bind(b.route_id).first<Row>()
@@ -404,12 +460,21 @@ app.openapi(
     const cols = (
       [
         'title', 'description', 'starts_at', 'meeting_point_name', 'meeting_point_city', 'meeting_point_province',
-        'meeting_point_lat', 'meeting_point_lng', 'route_id', 'visibility', 'max_attendees',
+        'meeting_point_lat', 'meeting_point_lng', 'route_id', 'visibility', 'max_attendees', 'duration_min',
       ] as const
     ).filter((k) => b[k] !== undefined)
     if (!cols.length) throw badRequest('NOTHING_TO_UPDATE', 'No has enviado ningún cambio.')
     await db.prepare(`UPDATE meetups SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...cols.map((k) => b[k] ?? null), id).run()
-    await notifyAttendees(c, id, me.id, 'meetup_update')
+    if (m.started_at && (b.duration_min !== undefined || b.route_id !== undefined)) {
+      // Iniciada: la nueva duración mueve el cierre automático
+      await db.prepare('UPDATE meetups SET closes_at = ? WHERE id = ?').bind(await computeClosesAt(c, { ...m, ...b }, m.started_at), id).run()
+    }
+    // Cambio de hora o lugar con menos de 2 h de margen: aviso de última hora
+    const late = (changesTime || changesPlace) && Math.min(m.starts_at, b.starts_at ?? m.starts_at) - now() < 2 * 3600
+    await notifyAttendees(
+      c, id, me.id, 'meetup_update',
+      late ? `Cambio de última hora en «${b.title ?? m.title}»: ${changesTime && changesPlace ? 'nueva hora y lugar' : changesTime ? 'nueva hora' : 'nuevo lugar de salida'}` : undefined,
+    )
     const [fresh] = await presentMeetups(c, [await loadMeetup(c, id, me.id)], me.id)
     return c.json(fresh as any, 200)
   },
@@ -430,30 +495,41 @@ app.openapi(
     const { id } = c.req.valid('param')
     const m = await loadMeetup(c, id, me.id)
     if (m.organizer_id !== me.id) throw notFound()
+    if (m.closed_at) throw badRequest('ALREADY_CLOSED', 'La quedada ya ha terminado: no se puede cancelar.')
     await c.env.DB.prepare("UPDATE meetups SET status = 'cancelled' WHERE id = ?").bind(id).run()
-    if (liveState(m as any) === 'in_progress') await endLive(c, id)
+    // Iniciada: se corta el directo y se cierra sin contar asistencias ni dar logros
+    if (m.started_at) await closeMeetup(c, id, { award: false })
     await notifyAttendees(c, id, me.id, 'meetup_cancelled')
     return c.body(null, 204)
   },
 )
 
 // ---------- En curso: iniciar y finalizar (organizador) ----------
-/** Cierra el directo: avisa a todos los conectados, los desconecta y borra las posiciones. */
-async function endLive(c: any, id: string) {
-  await c.env.DB.prepare('UPDATE meetups SET ended_at = ? WHERE id = ? AND ended_at IS NULL').bind(now(), id).run()
-  const stub = c.env.MEETUP_LIVE.get(c.env.MEETUP_LIVE.idFromName(id))
-  await stub.fetch('https://live/end', { method: 'POST' })
+/** Cierre automático: la hora (o el inicio, si fue más tarde) + la duración estimada + 2 h. */
+async function computeClosesAt(c: any, m: Row, startedAt: number) {
+  let dur = m.duration_min ? m.duration_min * 60 : null
+  if (!dur && m.route_id) {
+    const r = await c.env.DB.prepare('SELECT duration_s FROM routes WHERE id = ?').bind(m.route_id).first()
+    dur = r?.duration_s || null
+  }
+  return Math.max(m.starts_at, startedAt) + (dur ?? DEFAULT_DURATION_S) + CLOSE_MARGIN_S
 }
+
+/** Cambiar de sitio más deprisa que esto entre dos inicios no es posible (m/s ≈ 120 km/h). */
+const MAX_SPEED_MS = 120 / 3.6
 
 app.openapi(
   createRoute({
     method: 'post',
     path: '/v1/meetups/{id}/start',
     tags: ['Quedadas'],
-    summary: 'Iniciar la quedada (organizador): los apuntados ya pueden compartir su ubicación en directo',
-    description: 'Desde 2 h antes de la hora. Avisa con un push a los que van o quizá. Se puede volver a iniciar si se finalizó por error.',
+    summary: 'Iniciar la quedada (organizador): los apuntados ya pueden hacer check-in y compartir su ubicación en directo',
+    description:
+      'Desde 2 h antes de la hora y con el GPS a menos de 500 m del punto de salida (cuenta como check-in del organizador). ' +
+      'No se puede tener otra quedada iniciada ni iniciar en sitios distintos en poco tiempo. Avisa con un push a los que van o quizá. ' +
+      'Se cierra sola a la duración estimada + 2 h.',
     security: auth,
-    request: { params: IdParam },
+    request: { params: IdParam, body: body(GpsBody) },
     responses: { 200: json(Meetup, 'Quedada en curso'), ...errors },
   }),
   async (c) => {
@@ -462,11 +538,42 @@ app.openapi(
     const m = await loadMeetup(c, id, me.id)
     if (m.organizer_id !== me.id) throw forbidden('NOT_ORGANIZER', 'Solo el organizador puede iniciar la quedada.')
     if (m.status === 'cancelled') throw badRequest('CANCELLED', 'La quedada está cancelada.')
+    if (m.closed_at) throw badRequest('ALREADY_CLOSED', 'La quedada ya ha terminado.')
+    const g = c.req.valid('json')
+    const db = c.env.DB
     const t = now()
     if (t < m.starts_at - LIVE_BEFORE_S) throw badRequest('TOO_EARLY', 'Podrás iniciarla desde 2 horas antes de la hora de salida.')
     if (t > m.starts_at + LIVE_AFTER_S) throw badRequest('TOO_LATE', 'Esta quedada ya pasó.')
     if (liveState(m as any) !== 'in_progress') {
-      await c.env.DB.prepare('UPDATE meetups SET started_at = ?, ended_at = NULL WHERE id = ?').bind(t, id).run()
+      const dist = nearMeetingPoint(m, g, 'start')
+      const other = await db
+        .prepare(`SELECT 1 FROM meetups m WHERE m.organizer_id = ?1 AND m.id != ?2 AND m.status = 'scheduled' AND ${IN_PROGRESS_SQL('?3')}`)
+        .bind(me.id, id, t)
+        .first()
+      if (other) throw conflict('ANOTHER_IN_PROGRESS', 'Ya tienes otra quedada iniciada. Finalízala antes de iniciar esta.')
+      // Inicios en sitios distintos en poco tiempo (GPS falso)
+      const prev = await db
+        .prepare(
+          `SELECT started_at, started_lat, started_lng FROM meetups
+           WHERE organizer_id = ? AND id != ? AND started_at > ? AND started_lat IS NOT NULL ORDER BY started_at DESC LIMIT 1`,
+        )
+        .bind(me.id, id, t - 6 * 3600)
+        .first<Row>()
+      if (prev) {
+        const d = distanceM(prev.started_lat, prev.started_lng, g.lat, g.lng)
+        const dt = Math.max(t - prev.started_at, 1)
+        if (d > 2000 && (dt < 1800 || d / dt > MAX_SPEED_MS)) {
+          throw conflict('TOO_FAST', 'Has iniciado otra quedada en otro sitio hace muy poco. Espera un poco antes de iniciar esta.')
+        }
+      }
+      await db.batch([
+        db
+          .prepare('UPDATE meetups SET started_at = ?, ended_at = NULL, started_lat = ?, started_lng = ?, closes_at = ? WHERE id = ?')
+          .bind(t, g.lat, g.lng, await computeClosesAt(c, m, t), id),
+        db
+          .prepare('INSERT OR IGNORE INTO meetup_checkins (meetup_id, user_id, checked_in_at, lat, lng, distance_m) VALUES (?, ?, ?, ?, ?, ?)')
+          .bind(id, me.id, t, g.lat, g.lng, dist),
+      ])
       const r = await c.env.DB.prepare("SELECT user_id FROM meetup_attendees WHERE meetup_id = ? AND response IN ('going', 'maybe')").bind(id).all()
       for (const a of r.results as Row[]) {
         await notify(c, { userId: a.user_id, actorId: me.id, type: 'meetup_started', targetType: 'meetup', targetId: id })
@@ -482,7 +589,7 @@ app.openapi(
     method: 'post',
     path: '/v1/meetups/{id}/finish',
     tags: ['Quedadas'],
-    summary: 'Finalizar la quedada (organizador): se deja de compartir la ubicación de todos',
+    summary: 'Finalizar la quedada (organizador): se deja de compartir la ubicación, se cuentan los asistentes y se dan los logros',
     security: auth,
     request: { params: IdParam },
     responses: { 200: json(Meetup, 'Quedada terminada'), ...errors },
@@ -493,7 +600,47 @@ app.openapi(
     const m = await loadMeetup(c, id, me.id)
     if (m.organizer_id !== me.id) throw forbidden('NOT_ORGANIZER', 'Solo el organizador puede finalizar la quedada.')
     if (liveState(m as any) !== 'in_progress') throw badRequest('NOT_IN_PROGRESS', 'La quedada no está en curso.')
-    await endLive(c, id)
+    // Cierra, cuenta asistencias y da los logros (una sola vez)
+    await closeMeetup(c, id)
+    const [fresh] = await presentMeetups(c, [await loadMeetup(c, id, me.id)], me.id)
+    return c.json(fresh as any, 200)
+  },
+)
+
+app.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/meetups/{id}/checkin',
+    tags: ['Quedadas'],
+    summary: 'Check-in: estoy en la salida (cuento como asistente)',
+    description:
+      'Solo con la quedada iniciada, estando apuntado (voy o quizá) y con el GPS a menos de 500 m del punto de salida. ' +
+      'Al cerrarse la quedada solo cuentan como asistentes los que hicieron check-in; si además grabaste la ruta durante la quedada, ' +
+      'tiene que ser de al menos la mitad del recorrido (o 10 km si la quedada no tiene ruta).',
+    security: auth,
+    request: { params: IdParam, body: body(GpsBody) },
+    responses: { 200: json(Meetup, 'Quedada con mi check-in'), ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const { id } = c.req.valid('param')
+    const g = c.req.valid('json')
+    const db = c.env.DB
+    const m = await loadMeetup(c, id, me.id)
+    if (m.status === 'cancelled') throw badRequest('CANCELLED', 'La quedada está cancelada.')
+    const state = liveState(m as any)
+    if (state === 'not_started') throw badRequest('NOT_STARTED', 'El organizador aún no ha iniciado la quedada.')
+    if (state === 'finished') throw badRequest('ALREADY_CLOSED', 'La quedada ya ha terminado.')
+    const going = await db
+      .prepare("SELECT 1 FROM meetup_attendees WHERE meetup_id = ? AND user_id = ? AND response IN ('going', 'maybe')")
+      .bind(id, me.id)
+      .first()
+    if (!going) throw forbidden('NOT_ATTENDING', 'Apúntate a la quedada para hacer check-in.')
+    const dist = nearMeetingPoint(m, g, 'checkin')
+    await db
+      .prepare('INSERT OR IGNORE INTO meetup_checkins (meetup_id, user_id, checked_in_at, lat, lng, distance_m) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, me.id, now(), g.lat, g.lng, dist)
+      .run()
     const [fresh] = await presentMeetups(c, [await loadMeetup(c, id, me.id)], me.id)
     return c.json(fresh as any, 200)
   },

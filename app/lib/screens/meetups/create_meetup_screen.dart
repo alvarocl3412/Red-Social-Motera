@@ -84,6 +84,7 @@ class _CreateMeetupScreenState extends State<CreateMeetupScreen> {
   String _time = '09:30';
   String _vis = 'public';
   int _seats = 0; // 0 = sin límite
+  int _hours = 4; // duración aproximada (cierre automático = + 2 h)
   bool _sending = false;
   bool _locating = false;
   bool _tried = false;
@@ -374,6 +375,7 @@ class _CreateMeetupScreenState extends State<CreateMeetupScreen> {
           description: _desc.text.trim(),
           isPublic: _vis != 'followers',
           maxAttendees: _seats == 0 ? null : _seats,
+          durationMin: _hours * 60,
           clubId: _vis == 'club' ? _club?.id : null,
         ),
       );
@@ -639,6 +641,52 @@ class _CreateMeetupScreenState extends State<CreateMeetupScreen> {
                           ? 10
                           : (_seats + 1).clamp(2, 1000),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Duración aproximada',
+                          style: bodyStyle(
+                            context,
+                            14,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          'Se cierra sola 2 h después',
+                          style: bodyStyle(
+                            context,
+                            12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _stepBtn(
+                    Icons.remove,
+                    'Menos tiempo',
+                    () => setState(() => _hours = (_hours - 1).clamp(1, 12)),
+                  ),
+                  SizedBox(
+                    width: 96,
+                    child: Text(
+                      '$_hours h',
+                      textAlign: TextAlign.center,
+                      style: bodyStyle(context, 15, weight: FontWeight.w600),
+                    ),
+                  ),
+                  _stepBtn(
+                    Icons.add,
+                    'Más tiempo',
+                    () => setState(() => _hours = (_hours + 1).clamp(1, 12)),
                   ),
                 ],
               ),

@@ -58,6 +58,7 @@ class MeetupDraft {
     this.isPublic = true,
     this.maxAttendees,
     this.clubId,
+    this.durationMin,
   });
 
   final String title;
@@ -71,6 +72,9 @@ class MeetupDraft {
   final bool isPublic;
   final int? maxAttendees;
   final String? clubId;
+
+  /// Duración aproximada en minutos (la quedada se cierra sola 2 h después).
+  final int? durationMin;
 
   Map<String, dynamic> toJson() => {
     'title': title,
@@ -86,6 +90,7 @@ class MeetupDraft {
     'visibility': isPublic ? 'public' : 'followers',
     if (maxAttendees != null) 'max_attendees': maxAttendees,
     if (clubId != null) 'club_id': clubId,
+    if (durationMin != null) 'duration_min': durationMin,
   };
 }
 
@@ -175,11 +180,31 @@ class MeetupsApi {
     return m;
   };
 
-  /// Organizador: inicia la quedada (los apuntados ya pueden compartir su
-  /// ubicación en directo y les llega un aviso).
-  static Future<DemoMeetup> Function(String id) start = (id) async {
+  /// Organizador: inicia la quedada desde el punto de salida (a menos de
+  /// 500 m, con el GPS). Los apuntados ya pueden hacer check-in y compartir
+  /// su ubicación en directo, y les llega un aviso.
+  static Future<DemoMeetup> Function(String id, double lat, double lng) start =
+      (id, lat, lng) async {
+        final m = meetupFromJson(
+          await ApiClient.instance.post('/v1/meetups/$id/start', {
+            'lat': lat,
+            'lng': lng,
+          }),
+        );
+        contentChanged.value++;
+        return m;
+      };
+
+  /// Apuntado: «Estoy en la salida». Con el GPS a menos de 500 m del punto
+  /// de salida y la quedada iniciada. Solo cuentan como asistentes (y para
+  /// los logros) los que hacen check-in.
+  static Future<DemoMeetup> Function(String id, double lat, double lng)
+  checkIn = (id, lat, lng) async {
     final m = meetupFromJson(
-      await ApiClient.instance.post('/v1/meetups/$id/start', const {}),
+      await ApiClient.instance.post('/v1/meetups/$id/checkin', {
+        'lat': lat,
+        'lng': lng,
+      }),
     );
     contentChanged.value++;
     return m;

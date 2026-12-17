@@ -4,14 +4,14 @@ import { canSeeMeetup } from '../lib/access'
 import { ApiError, forbidden, notFound } from '../lib/errors'
 import { url } from '../lib/present'
 import type { LiveUser } from '../live/meetup-live'
-import { LIVE_AFTER_S, liveState } from '../live/window'
+import { closesAt, liveState } from '../live/window'
 
 /**
  * Ubicación en directo de una quedada (WebSocket). Pasa por los mismos
  * controles que el resto de /v1 (App Check, token, usuario no baneado) y
  * además: la quedada se puede ver, no está cancelada, estás apuntado
  * (voy / quizá) y está en curso (el organizador la ha iniciado y no la ha
- * finalizado; como mucho hasta 12 h después de la hora).
+ * finalizado; como mucho hasta su cierre automático).
  */
 const app = new Hono<AppEnv>()
 
@@ -28,7 +28,7 @@ app.get('/v1/meetups/:id/live', async (c) => {
     .bind(id, me.id)
     .first()
   if (!going) throw forbidden('NOT_ATTENDING', 'Apúntate a la quedada para ver dónde va el grupo.')
-  const until = m.starts_at + LIVE_AFTER_S
+  const until = closesAt(m as any)
   const state = liveState(m as any)
   if (state === 'not_started') throw forbidden('LIVE_NOT_STARTED', 'El organizador aún no ha iniciado la quedada.')
   if (state === 'finished') throw forbidden('LIVE_FINISHED', 'La quedada ya ha terminado.')
