@@ -18,6 +18,7 @@ import '../meetups/create_meetup_screen.dart';
 import '../profile/other_profile_screen.dart';
 import 'discover_view.dart' show RouteTagPill, kmText, routePreviewSegments;
 import 'my_routes_view.dart' show durationText;
+import 'navigate_screen.dart';
 
 /// 3d · Detalle de ruta publicada: mapa con el trazado, datos, valoración
 /// con motos (1 a 5) y abrir en Google Maps.
@@ -187,6 +188,37 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     return points.length > 1
         ? googleMapsUrl(points)
         : googleMapsUrl(_r.straightLine);
+  }
+
+  bool _starting = false;
+
+  /// «Empezar ruta»: la app te guía por el trazado.
+  Future<void> _navigate() async {
+    if (_starting) return;
+    setState(() => _starting = true);
+    var track = _track;
+    final url = _r.trackUrl;
+    if (track == null && url != null) {
+      try {
+        track = [
+          for (final l in await MyRidesApi.track(url))
+            if (l.length > 1) RideSegment(1)..points.addAll(l),
+        ];
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _starting = false);
+    final points = [
+      for (final s in track ?? const <RideSegment>[]) ...s.points,
+    ];
+    if (points.length < 2) {
+      showSnack(
+        context,
+        'Esta ruta no tiene el trazado para guiarte. Usa «Abrir en Maps».',
+      );
+      return;
+    }
+    await push(context, NavigateScreen(name: _r.title, points: points));
   }
 
   Future<void> _openMaps() async {
@@ -461,27 +493,35 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   decoration: const BoxDecoration(
                     border: Border(top: BorderSide(color: AppColors.border)),
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        flex: 6,
-                        child: PrimaryButton(
-                          label: 'Abrir en Maps',
-                          icon: c.maxWidth < 420
-                              ? null
-                              : Icons.navigation_outlined,
-                          height: 52,
-                          onPressed: _openMaps,
-                        ),
+                      PrimaryButton(
+                        label: 'Empezar ruta',
+                        icon: Icons.navigation,
+                        height: 52,
+                        loading: _starting,
+                        onPressed: _navigate,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 5,
-                        child: SecondaryButton(
-                          label: 'Crear quedada',
-                          onPressed: () =>
-                              push(context, const CreateMeetupScreen()),
-                        ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SecondaryButton(
+                              label: 'Abrir en Maps',
+                              onPressed: _openMaps,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SecondaryButton(
+                              label: 'Crear quedada',
+                              onPressed: () =>
+                                  push(context, const CreateMeetupScreen()),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

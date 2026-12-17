@@ -61,6 +61,8 @@ dependencies:
   app_links: ^6.4.1
   file_picker: ^11.0.3
   xml: ^6.6.1
+  flutter_tts: ^4.2.5
+  wakelock_plus: ^1.4.0
 
 dev_dependencies:
   flutter_test:
