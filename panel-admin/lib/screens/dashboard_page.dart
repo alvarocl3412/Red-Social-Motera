@@ -51,7 +51,7 @@ class DashboardPage extends StatelessWidget {
                 : 'Reintentar',
             onAction: (d.usersError is PanelApiException &&
                     (d.usersError as PanelApiException).needsKey)
-                ? () => onGo(6)
+                ? () => onGo(7)
                 : d.refreshUsers,
           )
         else if (s == null)
