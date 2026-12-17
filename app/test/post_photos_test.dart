@@ -192,4 +192,37 @@ void main() {
     expect(find.byIcon(Icons.two_wheeler_outlined), findsNothing);
     expect(find.text('1'), findsOneWidget);
   });
+
+  testWidgets('A like removed elsewhere goes away after reloading', (
+    tester,
+  ) async {
+    Widget app() => MaterialApp(
+      theme: AppTheme.dark(useGoogleFonts: false),
+      home: Scaffold(
+        body: PostCard(
+          key: const ValueKey('p1'),
+          // ignore: prefer_const_constructors
+          post: DemoPost(
+            id: 'p1',
+            author: 'Yo',
+            username: 'yo',
+            place: '',
+            ago: '1 h',
+            image: null,
+            text: 'Hola',
+            likes: 0,
+            comments: 0,
+          ),
+          onLike: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await tester.tap(find.byIcon(Icons.two_wheeler_outlined));
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    // Lo quito en el perfil y el inicio recarga: llega igual que antes.
+    await tester.pumpWidget(app());
+    expect(find.byIcon(Icons.two_wheeler_outlined), findsOneWidget);
+  });
 }

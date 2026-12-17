@@ -36,10 +36,10 @@ class _PostCardState extends State<PostCard> {
   @override
   void didUpdateWidget(PostCard old) {
     super.didUpdateWidget(old);
-    if (old.post.likedByMe != widget.post.likedByMe ||
-        old.post.likes != widget.post.likes) {
-      _liked = widget.post.likedByMe;
-    }
+    // Se compara el objeto, no los valores: si di «me gusta» aquí y lo
+    // quité en otra pantalla, la recarga trae los mismos valores de antes
+    // pero mi estado local ya no vale.
+    if (!identical(old.post, widget.post)) _liked = widget.post.likedByMe;
   }
 
   /// Número de «me gusta» sin contar el mío.
