@@ -31,6 +31,17 @@ class PostCard extends StatefulWidget {
 class _PostCardState extends State<PostCard> {
   late bool _liked = widget.post.likedByMe;
 
+  // Al recargar (p. ej. el perfil tras dar «me gusta» en Inicio) llega la
+  // publicación nueva con la misma clave: hay que coger su estado.
+  @override
+  void didUpdateWidget(PostCard old) {
+    super.didUpdateWidget(old);
+    if (old.post.likedByMe != widget.post.likedByMe ||
+        old.post.likes != widget.post.likes) {
+      _liked = widget.post.likedByMe;
+    }
+  }
+
   /// Número de «me gusta» sin contar el mío.
   int get _othersLikes => widget.post.likes - (widget.post.likedByMe ? 1 : 0);
 

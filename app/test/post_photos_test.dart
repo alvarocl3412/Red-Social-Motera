@@ -166,4 +166,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
   });
+
+  testWidgets('A like given elsewhere shows after reloading', (tester) async {
+    DemoPost post(bool liked) => DemoPost(
+      id: 'p1',
+      author: 'Yo',
+      username: 'yo',
+      place: '',
+      ago: '1 h',
+      image: null,
+      text: 'Hola',
+      likes: liked ? 1 : 0,
+      comments: 0,
+      likedByMe: liked,
+    );
+    Widget app(bool liked) => MaterialApp(
+      theme: AppTheme.dark(useGoogleFonts: false),
+      home: Scaffold(
+        body: PostCard(key: const ValueKey('p1'), post: post(liked)),
+      ),
+    );
+    await tester.pumpWidget(app(false));
+    expect(find.byIcon(Icons.two_wheeler_outlined), findsOneWidget);
+    await tester.pumpWidget(app(true));
+    expect(find.byIcon(Icons.two_wheeler_outlined), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+  });
 }
