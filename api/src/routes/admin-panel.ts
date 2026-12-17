@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv, Bindings } from '../env'
 import { uuidv7 } from '../lib/ids'
+import { mediaUrl } from '../lib/media'
 import { googleAccessToken } from '../lib/notify'
 import { ipRateLimit } from '../middleware/security'
 
@@ -255,7 +256,8 @@ const CONTENT = {
     owner: 'user_id',
     search: 't.body LIKE ?1 OR t.place_name LIKE ?1',
     cols: `t.body, t.place_name, t.like_count, t.comment_count,
-           (SELECT count(*) FROM post_photos ph WHERE ph.post_id = t.id) AS photo_count`,
+           (SELECT count(*) FROM post_photos ph WHERE ph.post_id = t.id) AS photo_count,
+           (SELECT ph.r2_key FROM post_photos ph WHERE ph.post_id = t.id ORDER BY ph.position LIMIT 1) AS photo_key`,
   },
   meetups: {
     table: 'meetups',
@@ -293,7 +295,13 @@ app.get('/admin/v1/content/:kind', async (c) => {
       )
       .bind(...binds, TYPE_OF[kind]),
   ])
-  return c.json({ total: (count.results[0] as { n: number }).n, items: rows.results })
+  const origin = new URL(c.req.url).origin
+  const items = await Promise.all(
+    (rows.results as Record<string, unknown>[]).map(async ({ photo_key, ...r }) =>
+      kind === 'posts' ? { ...r, photo_url: await mediaUrl(c.env, origin, photo_key as string | null) } : r,
+    ),
+  )
+  return c.json({ total: (count.results[0] as { n: number }).n, items })
 })
 
 /** Ocultar o volver a mostrar un contenido (también comentarios, mensajes, clubes…) */
@@ -480,7 +488,10 @@ app.get('/admin/v1/content/:kind/:id', async (c) => {
       one('SELECT title FROM routes WHERE id = (SELECT route_id FROM posts WHERE id = ?)'),
       one('SELECT name FROM clubs WHERE id = (SELECT club_id FROM posts WHERE id = ?)'),
     ])
-    extra.photos = photos.results
+    const origin = new URL(c.req.url).origin
+    extra.photos = await Promise.all(
+      (photos.results as { r2_key: string }[]).map(async (p) => ({ ...p, url: await mediaUrl(c.env, origin, p.r2_key) })),
+    )
     extra.comments = comments.results
     extra.motorcycle = (moto.results[0] as { name?: string } | undefined)?.name ?? null
     extra.route_title = (route.results[0] as { title?: string } | undefined)?.title ?? null

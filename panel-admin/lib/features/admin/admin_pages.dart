@@ -353,6 +353,10 @@ class _ContentRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           children: [
+            if (it.kind == ContentKind.posts) ...[
+              _Thumb(url: it.photoUrl, size: 52),
+              const SizedBox(width: 14),
+            ],
             Expanded(
               flex: 5,
               child: Column(
@@ -650,8 +654,25 @@ class _ContentDetailState extends State<_ContentDetail> {
                     ],
                   ),
                 ),
-              if (d?['photos'] is List && (d!['photos'] as List).isNotEmpty)
-                _list('Fotos', d['photos'] as List, (p) => '${p['r2_key']}${p['width'] == null ? '' : ' (${p['width']}×${p['height']})'}'),
+              if (d?['photos'] is List && (d!['photos'] as List).isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text('Fotos (${(d['photos'] as List).length})', style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in (d['photos'] as List).cast<Map>())
+                      Tooltip(
+                        message: 'Abrir en grande',
+                        child: InkWell(
+                          onTap: p['url'] == null ? null : () => launchUrl(Uri.parse('${p['url']}')),
+                          child: _Thumb(url: p['url'] as String?, size: 200),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               if (d?['attendees'] is List && (d!['attendees'] as List).isNotEmpty)
                 _list('Apuntados', d['attendees'] as List, (a) => '${a['display_name']} (@${a['username']}) · ${switch (a['response']) {
                   'going' => 'va',
@@ -1363,6 +1384,37 @@ class _EmailSettingsCardState extends State<EmailSettingsCard> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Miniatura de una foto; si no hay o falla, un hueco con un icono.
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.url, required this.size});
+  final String? url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = Container(
+      width: size,
+      height: size,
+      color: PColors.cardHover,
+      child: Icon(Icons.image_outlined, color: PColors.textMuted, size: size / 3),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: url == null
+          ? empty
+          : Image.network(
+              url!,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: (size * 2).round(),
+              errorBuilder: (_, __, ___) => empty,
+              loadingBuilder: (_, child, progress) => progress == null ? child : empty,
+            ),
     );
   }
 }

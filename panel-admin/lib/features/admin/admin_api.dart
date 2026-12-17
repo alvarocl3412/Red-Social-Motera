@@ -43,6 +43,9 @@ class ContentItem {
   String? get authorUsername => j['author_username'] as String?;
   int get openReports => asInt(j['open_reports']);
 
+  /// Primera foto de una publicación (enlace firmado, caduca en 1–2 h).
+  String? get photoUrl => j['photo_url'] as String?;
+
   String get title => switch (kind) {
     ContentKind.posts =>
       ((j['body'] as String?)?.trim().isNotEmpty ?? false)
