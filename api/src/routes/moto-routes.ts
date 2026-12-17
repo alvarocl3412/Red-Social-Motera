@@ -7,6 +7,7 @@ import { assertOwnMedia } from '../lib/media'
 import { decodeCursor, encodeCursor, page } from '../lib/pagination'
 import { AUTHOR_COLS, pickAuthor, url, userSummary } from '../lib/present'
 import { newRouter } from '../lib/router'
+import type { Bindings } from '../env'
 import type { Row } from '../lib/types'
 import { auth, body, errors, Id, IdParam, json, Lat, Lng, MediaKey, noContent, PageQuery, Paginated, Timestamp, UserSummary } from '../schemas/common'
 
@@ -495,7 +496,7 @@ app.openapi(
     if (avoid.length) options.avoid_features = avoid
 
     if (b.mode === 'a_to_b') {
-      const f = await orsDirections(c.env.ORS_API_KEY, coords, options)
+      const f = await orsDirections(c.env, coords, options)
       return c.json(generated(f), 200)
     }
 
@@ -518,7 +519,7 @@ app.openapi(
       }
       let f: any
       try {
-        f = await orsDirections(c.env.ORS_API_KEY, [coords[0], ...via, coords[0]], options)
+        f = await orsDirections(c.env, [coords[0], ...via, coords[0]], options)
       } catch (e) {
         lastError = e
         dir += Math.PI / 2
@@ -575,7 +576,38 @@ async function snappedLoop(key: string, start: [number, number], radius: number,
   return (data.locations ?? []).filter((l): l is { location: [number, number] } => Boolean(l?.location)).map((l) => l.location)
 }
 
-async function orsDirections(key: string, coordinates: [number, number][], options: Record<string, unknown>): Promise<any> {
+/**
+ * Apunta cuántas rutas se han pedido hoy (día UTC) a openrouteservice y lo que
+ * queda del cupo según sus cabeceras, para verlo en el panel. Nunca hace fallar
+ * la generación.
+ */
+async function trackOrsQuota(env: Bindings, res: Response) {
+  try {
+    const day = new Date().toISOString().slice(0, 10)
+    const prev = await env.DB.prepare("SELECT value FROM admin_settings WHERE key = 'ors_quota'").first<{ value: string }>()
+    const q = prev ? (JSON.parse(prev.value) as Record<string, unknown>) : {}
+    const num = (h: string) => {
+      const v = res.headers.get(h)
+      return v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v)
+    }
+    const next = {
+      day,
+      calls: (q.day === day ? Number(q.calls) || 0 : 0) + 1,
+      limit: num('x-ratelimit-limit') ?? q.limit ?? null,
+      remaining: num('x-ratelimit-remaining'),
+      reset: num('x-ratelimit-reset'),
+      at: Math.floor(Date.now() / 1000),
+    }
+    await env.DB.prepare("INSERT OR REPLACE INTO admin_settings (key, value, updated_at) VALUES ('ors_quota', ?, unixepoch())")
+      .bind(JSON.stringify(next))
+      .run()
+  } catch (e) {
+    console.log('ors quota', e)
+  }
+}
+
+async function orsDirections(env: Bindings, coordinates: [number, number][], options: Record<string, unknown>): Promise<any> {
+  const key = env.ORS_API_KEY!
   const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson', {
     method: 'POST',
     headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' },
@@ -585,6 +617,7 @@ async function orsDirections(key: string, coordinates: [number, number][], optio
       preference: 'recommended',
     }),
   })
+  await trackOrsQuota(env, res)
   if (res.status === 429) throw new ApiError(429, 'ROUTING_QUOTA', 'Se ha agotado el cupo diario del generador de rutas.')
   if (!res.ok) {
     const text = (await res.text().catch(() => '')).slice(0, 500)

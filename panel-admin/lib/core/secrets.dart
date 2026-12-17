@@ -27,6 +27,9 @@ class Secrets {
   /// Token de GitHub con permiso para lanzar Actions en el repositorio.
   static const githubToken = 'github.token';
 
+  /// Token de Cloudflare de solo lectura para ver el consumo de los límites.
+  static const cloudflareToken = 'cloudflare.token';
+
   static Map<String, String>? _cache;
 
   static Future<File> _file() async {

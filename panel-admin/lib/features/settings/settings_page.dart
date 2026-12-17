@@ -26,6 +26,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _clientId = TextEditingController();
   final _clientSecret = TextEditingController();
   final _github = TextEditingController();
+  final _cloudflare = TextEditingController();
   bool _googleConnected = false;
   final _saved = <String, bool>{};
 
@@ -37,7 +38,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    for (final c in [_panelKey, _clientId, _clientSecret, _github]) {
+    for (final c in [_panelKey, _clientId, _clientSecret, _github, _cloudflare]) {
       c.dispose();
     }
     super.dispose();
@@ -49,6 +50,7 @@ class _SettingsPageState extends State<SettingsPage> {
       'cid': Secrets.googleClientId,
       'csecret': Secrets.googleClientSecret,
       'github': Secrets.githubToken,
+      'cloudflare': Secrets.cloudflareToken,
     };
     for (final e in keys.entries) {
       _saved[e.key] = await Secrets.read(e.value) != null;
@@ -224,6 +226,24 @@ class _SettingsPageState extends State<SettingsPage> {
               'Token de GitHub',
               'github',
               () => _save(Secrets.githubToken, _github, 'Token de GitHub'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _section(
+          title: 'Cloudflare (consumo)',
+          icon: Icons.data_usage_outlined,
+          help:
+              'Token de solo lectura para la pestaña Consumo. En Cloudflare: '
+              'My Profile → API Tokens → Create Token → Custom token, con un '
+              'solo permiso de cuenta: «Account Analytics: Read».',
+          link: ('Crear token en Cloudflare', 'https://dash.cloudflare.com/profile/api-tokens'),
+          children: [
+            _secretField(
+              _cloudflare,
+              'Token de Cloudflare',
+              'cloudflare',
+              () => _save(Secrets.cloudflareToken, _cloudflare, 'Token de Cloudflare'),
             ),
           ],
         ),
