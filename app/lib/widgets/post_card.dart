@@ -46,6 +46,56 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  int _page = 0;
+
+  /// Varias fotos: se pasan deslizando, con puntos y «2/5» arriba.
+  Widget _carousel(List<String> photos) => Stack(
+    fit: StackFit.expand,
+    children: [
+      PageView.builder(
+        itemCount: photos.length,
+        onPageChanged: (i) => setState(() => _page = i),
+        itemBuilder: (_, i) => _photo(photos[i]),
+      ),
+      Positioned(
+        top: 10,
+        right: 10,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: Colors.black54,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '${_page + 1}/${photos.length}',
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+          ),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 10,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < photos.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _page ? 8 : 6,
+                height: i == _page ? 8 : 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == _page ? AppColors.accent : Colors.white70,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
   Widget _photo(String? image) {
     Widget placeholder() => Container(
       color: AppColors.surface,
@@ -131,7 +181,12 @@ class _PostCardState extends State<PostCard> {
             GestureDetector(
               onTap: widget.onOpen,
               onDoubleTap: () => _setLiked(true),
-              child: AspectRatio(aspectRatio: 4 / 3.4, child: _photo(p.image)),
+              child: AspectRatio(
+                aspectRatio: 4 / 3.4,
+                child: p.photos.length > 1
+                    ? _carousel(p.photos)
+                    : _photo(p.image),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 4, 14, 14),

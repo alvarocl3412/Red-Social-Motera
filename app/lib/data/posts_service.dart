@@ -93,20 +93,32 @@ class PostsApi {
     ], j['next_cursor'] as String?);
   };
 
-  /// Crea una publicación. Sin fotos hasta que exista el almacenamiento R2.
+  /// Crea una publicación con texto y de 0 a 10 fotos ya subidas
+  /// ([photoKeys], claves de R2 en orden).
   static Future<DemoPost> Function({
     required String text,
+    List<String> photoKeys,
     String? placeName,
     String? clubId,
     String? routeId,
   })
-  create = ({required text, placeName, clubId, routeId}) async => postFromJson(
-    await ApiClient.instance.post('/v1/posts', {
-      'body': text,
-      'photos': const [],
-      if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
-      if (clubId != null) 'club_id': clubId,
-      if (routeId != null) 'route_id': routeId,
-    }),
-  );
+  create =
+      ({
+        required text,
+        photoKeys = const [],
+        placeName,
+        clubId,
+        routeId,
+      }) async => postFromJson(
+        await ApiClient.instance.post('/v1/posts', {
+          if (text.isNotEmpty) 'body': text,
+          'photos': [
+            for (final k in photoKeys) {'key': k},
+          ],
+          if (placeName != null && placeName.isNotEmpty)
+            'place_name': placeName,
+          if (clubId != null) 'club_id': clubId,
+          if (routeId != null) 'route_id': routeId,
+        }),
+      );
 }

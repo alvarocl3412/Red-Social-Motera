@@ -22,6 +22,10 @@ class Uploads {
   })
   pickPhoto = _pickPhoto;
 
+  /// Varias fotos de la galería (hasta [limit]). Vacía si se cancela.
+  static Future<List<PickedPhoto>> Function({int limit, double maxSide})
+  pickPhotos = _pickPhotos;
+
   /// Sube [bytes] y devuelve la clave de R2.
   static Future<String> Function(
     String purpose,
@@ -52,6 +56,26 @@ Future<PickedPhoto?> _pickPhoto({
     );
   }
   return PickedPhoto(bytes);
+}
+
+Future<List<PickedPhoto>> _pickPhotos({
+  int limit = 10,
+  double maxSide = 1600,
+}) async {
+  final files = await ImagePicker().pickMultiImage(
+    maxWidth: maxSide,
+    maxHeight: maxSide,
+    imageQuality: 82,
+    limit: limit < 2 ? 2 : limit,
+    requestFullMetadata: false,
+  );
+  final out = <PickedPhoto>[];
+  for (final f in files.take(limit)) {
+    final bytes = await f.readAsBytes();
+    // Las de más de 2 MB (ya reducidas) se saltan: el servidor no las acepta.
+    if (bytes.length <= 2 * 1024 * 1024) out.add(PickedPhoto(bytes));
+  }
+  return out;
 }
 
 Future<String> _upload(
