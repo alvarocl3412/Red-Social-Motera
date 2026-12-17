@@ -4,6 +4,8 @@ import '../../data/ads_service.dart';
 import '../../data/auth_service.dart' as auth;
 
 import '../../data/session.dart';
+import '../../data/settings_service.dart';
+import '../../data/users_service.dart' show UserSummary;
 import '../../theme/app_theme.dart';
 import '../../widgets/setting_switch.dart';
 import '../../widgets/ui.dart';
@@ -27,16 +29,11 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _private = false;
-  bool _push = true;
-  final _notif = {
-    'follows': true,
-    'likes': true,
-    'comments': true,
-    'meetups': true,
-    'messages': true,
-    'achievements': false,
-  };
+  // Lo guardado en la API. Hasta que llega, los interruptores no se tocan.
+  bool? _private;
+  Map<String, bool>? _notif;
+  List<UserSummary>? _blocked;
+  int? _requests;
   bool _showBlocked = false;
   bool _adPrivacy = false;
 
@@ -52,17 +49,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
     SettingsScreen.adPrivacyRequired().then((v) {
       if (mounted && v) setState(() => _adPrivacy = true);
     });
+    _load();
   }
 
-  final _blocked = ['spam_motos'];
+  Future<void> _load() async {
+    SettingsApi.notifications().then((n) {
+      if (mounted) setState(() => _notif = n);
+    }, onError: (_) => _loadError());
+    SettingsApi.isPrivate().then((v) {
+      if (mounted) setState(() => _private = v);
+    }, onError: (_) {});
+    SettingsApi.blocked().then((p) {
+      if (mounted) setState(() => _blocked = p.items);
+    }, onError: (_) {});
+    SettingsApi.pendingRequests().then((n) {
+      if (mounted) setState(() => _requests = n);
+    }, onError: (_) {});
+  }
+
+  void _loadError() {
+    if (mounted) showSnack(context, 'No se han podido cargar tus ajustes.');
+  }
+
+  /// Cambia una notificación al momento y la guarda; si falla, la deja
+  /// como estaba.
+  Future<void> _setNotif(String key, bool value) async {
+    final before = _notif;
+    if (before == null) return;
+    setState(() => _notif = {...before, key: value});
+    try {
+      final saved = await SettingsApi.setNotifications({key: value});
+      if (mounted) setState(() => _notif = saved);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _notif = before);
+      showSnack(context, errorText(e, 'No se ha podido guardar.'));
+    }
+  }
+
+  Future<void> _setPrivate(bool value) async {
+    final before = _private;
+    setState(() => _private = value);
+    try {
+      await SettingsApi.setPrivate(value);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _private = before);
+      showSnack(context, errorText(e, 'No se ha podido guardar.'));
+    }
+  }
+
+  Future<void> _unblock(UserSummary u) async {
+    try {
+      await SettingsApi.unblock(u.id);
+      if (mounted) {
+        setState(
+          () => _blocked = [
+            for (final b in _blocked ?? const <UserSummary>[])
+              if (b.id != u.id) b,
+          ],
+        );
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, errorText(e, 'No se ha podido.'));
+    }
+  }
 
   static const _labels = {
-    'follows': ('Nuevos seguidores', 'Y solicitudes de seguimiento'),
-    'likes': ('Me gusta', 'En tus publicaciones e historias'),
-    'comments': ('Comentarios', 'En tus publicaciones'),
-    'meetups': ('Quedadas', 'Cambios, cancelaciones y recordatorios'),
-    'messages': ('Mensajes', 'Mensajes privados y chat del club'),
-    'achievements': ('Logros', 'Cuando consigues uno nuevo'),
+    'notify_follows': ('Nuevos seguidores', 'Y solicitudes de seguimiento'),
+    'notify_likes': ('Me gusta', 'En tus publicaciones e historias'),
+    'notify_comments': ('Comentarios', 'En tus publicaciones'),
+    'notify_meetups': ('Quedadas', 'Cambios, cancelaciones y recordatorios'),
+    'notify_messages': ('Mensajes', 'Mensajes privados y chat del club'),
+    'notify_achievements': ('Logros', 'Cuando consigues uno nuevo'),
   };
 
   Future<void> _deleteAccount() async {
@@ -183,34 +242,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingSwitch(
                 title: 'Cuenta privada',
                 subtitle: 'Solo tus seguidores ven tus publicaciones y rutas',
-                value: _private,
-                onChanged: (v) => setState(() => _private = v),
+                value: _private ?? false,
+                onChanged: _private == null ? null : _setPrivate,
               ),
               divider,
               SettingLink(
                 title: 'Solicitudes de seguimiento',
-                trailing: '3',
-                onTap: () => push(context, const FollowRequestsScreen()),
+                trailing: _requests == null || _requests == 0
+                    ? null
+                    : '$_requests',
+                onTap: () async {
+                  await push(context, const FollowRequestsScreen());
+                  SettingsApi.pendingRequests().then((n) {
+                    if (mounted) setState(() => _requests = n);
+                  }, onError: (_) {});
+                },
               ),
               divider,
               SettingLink(
                 title: 'Usuarios bloqueados',
-                trailing: '${_blocked.length}',
+                trailing: '${_blocked?.length ?? ''}',
                 onTap: () => setState(() => _showBlocked = !_showBlocked),
               ),
+              if (_showBlocked && (_blocked?.isEmpty ?? true))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _blocked == null
+                        ? 'Cargando…'
+                        : 'No has bloqueado a nadie.',
+                    style: bodyStyle(
+                      context,
+                      13.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
               if (_showBlocked)
-                for (final b in List.of(_blocked))
+                for (final b in List.of(_blocked ?? const <UserSummary>[]))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
-                        Avatar(name: b, size: 36, color: RColors.disabled),
+                        Avatar(name: b.name, image: b.avatarUrl, size: 36),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text('@$b', style: bodyStyle(context, 14)),
+                          child: Text(
+                            '@${b.username}',
+                            style: bodyStyle(context, 14),
+                          ),
                         ),
                         TextButton(
-                          onPressed: () => setState(() => _blocked.remove(b)),
+                          onPressed: () => _unblock(b),
                           child: const Text('Desbloquear'),
                         ),
                       ],
@@ -220,10 +303,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingSwitch(
                 title: 'Notificaciones push',
                 subtitle: 'Apágalo para no recibir ninguna',
-                value: _push,
-                onChanged: (v) => setState(() => _push = v),
+                value: _notif?['push_enabled'] ?? false,
+                onChanged: _notif == null
+                    ? null
+                    : (v) => _setNotif('push_enabled', v),
               ),
-              if (_push)
+              if (_notif?['push_enabled'] ?? false)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
                   child: Column(
@@ -233,8 +318,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SettingSwitch(
                           title: e.value.$1,
                           subtitle: e.value.$2,
-                          value: _notif[e.key]!,
-                          onChanged: (v) => setState(() => _notif[e.key] = v),
+                          value: _notif?[e.key] ?? false,
+                          onChanged: (v) => _setNotif(e.key, v),
                         ),
                       ],
                     ],

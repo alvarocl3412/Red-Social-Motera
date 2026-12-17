@@ -22,6 +22,7 @@ import 'package:rodada/data/meetups_service.dart';
 import 'package:rodada/data/messages_service.dart';
 import 'package:rodada/data/notifications_service.dart';
 import 'package:rodada/data/posts_service.dart';
+import 'package:rodada/data/settings_service.dart';
 import 'package:rodada/data/rides_service.dart';
 import 'package:rodada/data/session.dart';
 import 'package:rodada/data/users_service.dart';
@@ -55,6 +56,17 @@ void installFakeApi() {
   Ads.preload = () {};
   Ads.showRewarded = () async => AdResult.unavailable;
   SettingsScreen.adPrivacyRequired = () async => false;
+  SettingsApi.notifications = () async => {
+    for (final k in SettingsApi.notifKeys) k: true,
+  };
+  SettingsApi.setNotifications = (c) async => {
+    for (final k in SettingsApi.notifKeys) k: true,
+    ...c,
+  };
+  SettingsApi.isPrivate = () async => false;
+  SettingsApi.setPrivate = (_) async {};
+  SettingsApi.blocked = ({cursor}) async => const Paged([], null);
+  SettingsApi.pendingRequests = () async => 0;
   Push.stop = () async {};
   MeetupCalendar.addEvent = (m, old) async => old ?? 'cal|ev-${m.id}';
   MeetupCalendar.removeEvent = (ref) async {};
