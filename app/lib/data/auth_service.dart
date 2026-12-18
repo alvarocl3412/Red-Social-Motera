@@ -138,6 +138,9 @@ Future<void> signOut() async {
   Session.clear();
   await FirebaseAuth.instance.signOut();
   if (_googleReady) await GoogleSignIn.instance.signOut();
+  // Otra vez al final: si alguna pantalla pidió el perfil mientras se cerraba
+  // la sesión, se habría vuelto a cargar el de la cuenta que se va.
+  Session.clear();
 }
 
 /// Borra mi cuenta: todo en la API (DELETE /v1/me) y el usuario de Firebase.
@@ -302,9 +305,12 @@ Future<void> registerProfile(SignUpProfile p) async {
       'is_private': p.isPrivate,
       'province_id': p.provinceId,
     });
+    // Cuenta nueva: fuera cualquier perfil de la cuenta anterior.
+    Session.clear();
   } on ApiException catch (e) {
     switch (e.code) {
       case 'ALREADY_REGISTERED':
+        Session.clear();
         break; // Ya tenía perfil: seguimos como si se hubiera creado.
       case 'USERNAME_TAKEN':
         throw const SignUpFailure(

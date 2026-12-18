@@ -177,6 +177,12 @@ await call(A, 'DELETE', `/v1/comments/${cm.id}`, null, 204)
 await call(B, 'PATCH', `/v1/posts/${post.id}`, { body: 'hack' }, 404)
 
 // --- Rutas ---
+// Guardar una ruta privada no es compartirla: no da «Primera ruta compartida».
+const achCodes = async () => (await call(A, 'GET', `/v1/users/${a.id}/achievements`)).items.map((x) => x.code)
+const priv = await call(A, 'POST', '/v1/routes', {
+  title: 'Solo para mí', origin: { lat: 40.41, lng: -3.70 }, destination: { lat: 40.5, lng: -3.8 }, visibility: 'private',
+})
+if ((await achCodes()).includes('first_shared_route')) { failed++; console.log('✗ logro de ruta compartida con una ruta privada') }
 const route = await call(A, 'POST', '/v1/routes', {
   title: 'Puertos de la Sierra', origin: { name: 'Madrid', lat: 40.41, lng: -3.70 }, destination: { name: 'Segovia', lat: 40.94, lng: -4.11 },
   waypoints: [{ name: 'Navacerrada', lat: 40.79, lng: -4.0 }], distance_m: 95000, visibility: 'followers', tags: ['curves', 'mountain_pass', 'curves'],
@@ -187,6 +193,8 @@ const links = await call(B, 'GET', `/v1/routes/${route.id}/maps-links`)
 if (!links.google_maps?.includes('waypoints')) { failed++; console.log('✗ enlace Google Maps', links) }
 await call(C, 'GET', `/v1/routes/${route.id}`, null, 404)
 await call(B, 'GET', `/v1/users/${a.id}/routes`)
+if (!(await achCodes()).includes('first_shared_route')) { failed++; console.log('✗ logro de ruta compartida al compartir una ruta') }
+await call(A, 'DELETE', `/v1/routes/${priv.id}`, null, [200, 204])
 // Valoración con motos (1 a 5)
 const own = await call(A, 'PUT', `/v1/routes/${route.id}/rating`, { rating: 5 }) // el autor puede valorar su ruta (0013)
 if (own.count !== 1 || own.mine !== 5) { failed++; console.log('✗ valorar ruta propia', own) }

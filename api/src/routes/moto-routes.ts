@@ -341,6 +341,8 @@ app.openapi(
       : []
     if (b.tags !== undefined) stmts.push(...setRouteTagsStmts(db, id, b.tags))
     await db.batch(stmts)
+    // Pasar una ruta privada a pública o de seguidores cuenta como compartirla.
+    if (b.visibility && b.visibility !== 'private') await checkAchievements(c, me.id)
     return c.json((await presentRoute(c, await loadRoute(c, id, me.id))) as any, 200)
   },
 )

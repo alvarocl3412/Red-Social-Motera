@@ -579,6 +579,13 @@ class _StoriesRowState extends State<_StoriesRow>
   void onShown() => _load();
 
   Future<void> _load() async {
+    // «Tu historia» usa mi perfil: si aún no estaba cargado (recién entrado
+    // con otra cuenta), se repinta cuando llega.
+    if (Session.cached == null) {
+      Session.me().then((_) {
+        if (mounted) setState(() {});
+      }, onError: (_) {});
+    }
     try {
       final g = await StoriesApi.feed();
       if (mounted) setState(() => _groups = g);

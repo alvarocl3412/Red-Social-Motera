@@ -42,16 +42,32 @@ class Session {
   /// Mi perfil; null si aún no se ha cargado.
   static Me? get cached => _me;
 
+  /// Sube cada vez que se cierra sesión o se cambia de cuenta. Una carga que
+  /// empezó antes ya no vale: si termina tarde, no puede volver a dejar
+  /// guardada la cuenta anterior.
+  static int _generation = 0;
+
   static Future<Me> me() {
     final me = _me;
     if (me != null) return Future.value(me);
-    return _loading ??= loader()
-        .then((m) => _me = m)
-        .whenComplete(() => _loading = null);
+    final loading = _loading;
+    if (loading != null) return loading;
+    final gen = _generation;
+    late final Future<Me> f;
+    f = loader()
+        .then((m) {
+          if (gen == _generation) _me = m;
+          return m;
+        })
+        .whenComplete(() {
+          if (identical(_loading, f)) _loading = null;
+        });
+    return _loading = f;
   }
 
   /// Al cerrar sesión o cambiar de cuenta.
   static void clear() {
+    _generation++;
     _me = null;
     _loading = null;
   }

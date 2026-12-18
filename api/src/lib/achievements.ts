@@ -26,7 +26,7 @@ export async function checkAchievements(c: Context<AppEnv>, userId: string): Pro
   const s = await db
     .prepare(
       `SELECT u.total_distance_m, u.posts_count, u.meetups_attended_count, u.followers_count,
-              (SELECT count(*) FROM routes WHERE user_id = u.id) AS routes_count,
+              (SELECT count(*) FROM routes WHERE user_id = u.id AND visibility <> 'private') AS routes_count,
               (SELECT coalesce(max(distance_m), 0) FROM rides WHERE user_id = u.id) AS longest_ride_m,
               EXISTS (SELECT 1 FROM rides r WHERE r.user_id = u.id
                         AND ${madridHour('r.started_at')} BETWEEN 5 AND 6) AS early_ride,
