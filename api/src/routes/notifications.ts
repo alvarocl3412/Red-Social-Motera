@@ -4,7 +4,8 @@ import { decodeCursor, page } from '../lib/pagination'
 import { AUTHOR_COLS, pickAuthor, userSummary } from '../lib/present'
 import { newRouter } from '../lib/router'
 import type { Row } from '../lib/types'
-import { auth, body, errors, Id, json, PageQuery, Paginated, Timestamp, UserSummary } from '../schemas/common'
+import { notFound } from '../lib/errors'
+import { auth, body, errors, Id, IdParam, json, noContent, PageQuery, Paginated, Timestamp, UserSummary } from '../schemas/common'
 
 const app = newRouter()
 
@@ -107,6 +108,25 @@ app.openapi(
           .run()
       : await db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL').bind(now(), me.id).run()
     return c.json({ updated: r.meta.changes }, 200)
+  },
+)
+
+app.openapi(
+  createRoute({
+    method: 'delete',
+    path: '/v1/me/notifications/{id}',
+    tags: ['Notificaciones'],
+    summary: 'Borrar una de mis notificaciones (la campana)',
+    security: auth,
+    request: { params: IdParam },
+    responses: { ...noContent, ...errors },
+  }),
+  async (c) => {
+    const me = c.get('user')
+    const { id } = c.req.valid('param')
+    const r = await c.env.DB.prepare('DELETE FROM notifications WHERE id = ? AND user_id = ?').bind(id, me.id).run()
+    if (!r.meta.changes) throw notFound()
+    return c.body(null, 204)
   },
 )
 

@@ -91,6 +91,40 @@ void main() {
     expect(marked, isTrue);
   });
 
+  testWidgets('A notification can be removed by swiping or with «Eliminar»', (
+    tester,
+  ) async {
+    AppNotification n(String id, String type) => AppNotification(
+      id: id,
+      type: type,
+      actor: _ana,
+      read: true,
+      at: DateTime.now(),
+    );
+    NotificationsApi.list = ({cursor}) async =>
+        Paged([n('n1', 'like'), n('n2', 'comment')], null);
+    final deleted = <String>[];
+    NotificationsApi.delete = (id) async => deleted.add(id);
+    await _pump(tester, const NotificationsScreen());
+
+    // Deslizar hacia la izquierda.
+    await tester.drag(
+      find.textContaining('le ha gustado tu publicación'),
+      const Offset(-600, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(deleted, ['n1']);
+    expect(find.textContaining('le ha gustado tu publicación'), findsNothing);
+
+    // Mantener pulsado → «Eliminar notificación».
+    await tester.longPress(find.textContaining('ha comentado tu publicación'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar notificación'));
+    await tester.pumpAndSettle();
+    expect(deleted, ['n1', 'n2']);
+    expect(find.textContaining('ha comentado tu publicación'), findsNothing);
+  });
+
   testWidgets('Edit profile sends only what changed; taken username is shown', (
     tester,
   ) async {

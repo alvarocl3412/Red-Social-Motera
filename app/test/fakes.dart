@@ -109,6 +109,7 @@ void installFakeApi() {
   NotificationsApi.unread = () async => (notifications: 0, conversations: 0);
   NotificationsApi.list = ({cursor}) async => const Paged([], null);
   NotificationsApi.markAllRead = () async {};
+  NotificationsApi.delete = (id) async {};
   UsersApi.followRequests = ({cursor}) async => const Paged([], null);
   UsersApi.search = (text, {cursor}) async => const Paged([], null);
   UsersApi.me = () async => UserProfile.fromJson(const {

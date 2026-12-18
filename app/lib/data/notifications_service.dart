@@ -108,4 +108,8 @@ class NotificationsApi {
   /// Marca todas como leídas.
   static Future<void> Function() markAllRead = () =>
       ApiClient.instance.post('/v1/me/notifications/read', {});
+
+  /// Borra una notificación de la campana.
+  static Future<void> Function(String id) delete = (id) =>
+      ApiClient.instance.delete('/v1/me/notifications/$id');
 }

@@ -313,6 +313,12 @@ const notifs = await call(A, 'GET', '/v1/me/notifications')
 if (notifs.items.length < 2) { failed++; console.log('✗ notificaciones de A', notifs.items.length) }
 await call(A, 'GET', '/v1/me/notifications/unread-count')
 await call(A, 'POST', '/v1/me/notifications/read', {})
+// Borrar una: solo la mía, y desaparece de la lista
+const gone = notifs.items[0].id
+await call(B, 'DELETE', `/v1/me/notifications/${gone}`, null, 404)
+await call(A, 'DELETE', `/v1/me/notifications/${gone}`, null, 204)
+await call(A, 'DELETE', `/v1/me/notifications/${gone}`, null, 404)
+if ((await call(A, 'GET', '/v1/me/notifications')).items.some((n) => n.id === gone)) { failed++; console.log('✗ notificación borrada sigue en la lista') }
 
 // --- Entrega 2: grabador, logros, historias, mensajes ---
 const track = await upload(A, 'track', 'application/json')

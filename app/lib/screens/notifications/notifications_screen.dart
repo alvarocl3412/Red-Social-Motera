@@ -32,6 +32,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   final _fresh = <String>{};
   bool _marked = false;
 
+  /// Borradas en esta pantalla: dejan de pintarse al momento.
+  final _removed = <String>{};
+
+  Future<void> _remove(AppNotification n) async {
+    setState(() => _removed.add(n.id));
+    try {
+      await NotificationsApi.delete(n.id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _removed.remove(n.id));
+      showSnack(context, errorText(e, 'No se ha podido eliminar.'));
+    }
+  }
+
+  Future<void> _options(AppNotification n) async {
+    final remove = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (context) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+          title: const Text(
+            'Eliminar notificación',
+            style: TextStyle(color: Colors.redAccent),
+          ),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+      ),
+    );
+    if (remove == true && mounted) _remove(n);
+  }
+
   Future<Paged<AppNotification>> _load(String? cursor) async {
     final p = await NotificationsApi.list(cursor: cursor);
     _fresh.addAll([
@@ -175,6 +207,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
 
   Widget _row(BuildContext context, AppNotification n, double side) {
+    if (_removed.contains(n.id)) return const SizedBox.shrink();
+    // Deslizar hacia la izquierda la quita; mantener pulsado da «Eliminar».
+    return Dismissible(
+      key: ValueKey('notif-${n.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: Colors.red.shade700,
+        alignment: Alignment.centerRight,
+        padding: EdgeInsets.symmetric(horizontal: side + 4),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Eliminar',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.delete_outline, color: Colors.white),
+          ],
+        ),
+      ),
+      onDismissed: (_) => _remove(n),
+      child: _content(context, n, side),
+    );
+  }
+
+  Widget _content(BuildContext context, AppNotification n, double side) {
     final target = _target(n);
     final who = n.actor?.username;
     return Material(
@@ -183,6 +245,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           : Colors.transparent,
       child: InkWell(
         onTap: target == null ? null : () => push(context, target),
+        onLongPress: () => _options(n),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: side, vertical: 10),
           child: Row(
