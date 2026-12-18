@@ -25,9 +25,10 @@ class PostCard extends StatefulWidget {
   final VoidCallback? onAuthor;
   final VoidCallback? onMore;
 
-  /// Se llama al dar o quitar «me gusta» (true = me gusta). Si falla, se
+  /// Se llama al dar o quitar «me gusta» (true = me gusta). Si devuelve un
+  /// número, es el total real del servidor y se enseña ese. Si falla, se
   /// deshace el cambio.
-  final Future<void> Function(bool liked)? onLike;
+  final Future<int?> Function(bool liked)? onLike;
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -36,6 +37,7 @@ class PostCard extends StatefulWidget {
 class _PostCardState extends State<PostCard>
     with SingleTickerProviderStateMixin {
   late bool _liked = widget.post.likedByMe;
+  late int _likes = widget.post.likes;
   bool _expanded = false;
   int _page = 0;
 
@@ -64,7 +66,10 @@ class _PostCardState extends State<PostCard>
     // Se compara el objeto, no los valores: si di «me gusta» aquí y lo
     // quité en otra pantalla, la recarga trae los mismos valores de antes
     // pero mi estado local ya no vale.
-    if (!identical(old.post, widget.post)) _liked = widget.post.likedByMe;
+    if (!identical(old.post, widget.post)) {
+      _liked = widget.post.likedByMe;
+      _likes = widget.post.likes;
+    }
     if (old.post.image != widget.post.image) {
       _page = 0;
       _resolveRatio();
@@ -107,17 +112,24 @@ class _PostCardState extends State<PostCard>
     super.dispose();
   }
 
-  /// Número de «me gusta» sin contar el mío.
-  int get _othersLikes => widget.post.likes - (widget.post.likedByMe ? 1 : 0);
-
   Future<void> _setLiked(bool liked) async {
     if (liked == _liked) return;
-    setState(() => _liked = liked);
+    final before = _likes;
+    setState(() {
+      _liked = liked;
+      _likes = (before + (liked ? 1 : -1)).clamp(0, 1 << 31);
+    });
     try {
-      await widget.onLike?.call(liked);
+      final real = await widget.onLike?.call(liked);
+      // El servidor manda: si ya lo había dado en otro móvil, el total no
+      // sube y aquí se corrige.
+      if (real != null && mounted) setState(() => _likes = real);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _liked = !liked);
+      setState(() {
+        _liked = !liked;
+        _likes = before;
+      });
       showSnack(context, 'No se ha podido guardar el «me gusta».');
     }
   }
@@ -282,7 +294,7 @@ class _PostCardState extends State<PostCard>
   @override
   Widget build(BuildContext context) {
     final p = widget.post;
-    final likes = _othersLikes + (_liked ? 1 : 0);
+    final likes = _likes;
     final multi = p.photos.length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

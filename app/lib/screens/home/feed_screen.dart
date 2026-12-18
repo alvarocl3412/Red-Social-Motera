@@ -36,7 +36,7 @@ class FeedScreen extends StatefulWidget {
   /// De dónde salen los datos. Los tests los sustituyen.
   static FeedLoader loader = loadFeed;
   static LocationProvider location = quickLocation;
-  static Future<void> Function(String postId, bool like) likePost = setPostLike;
+  static Future<int?> Function(String postId, bool like) likePost = setPostLike;
   static Future<CalendarResult> Function(String meetupId, bool going)
   joinMeetup = setMeetupGoing;
 

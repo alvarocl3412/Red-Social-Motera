@@ -64,9 +64,15 @@ Future<FeedPage> loadFeed({String? cursor, LatLng? near}) async {
   return FeedPage(items, json['next_cursor'] as String?);
 }
 
-Future<void> setPostLike(String postId, bool like) => like
-    ? ApiClient.instance.post('/v1/posts/$postId/like', const {})
-    : ApiClient.instance.delete('/v1/posts/$postId/like');
+/// Da o quita «me gusta» y devuelve el número real de «me gusta» que tiene
+/// la publicación en el servidor. Así, si ya lo había dado desde otro móvil,
+/// la tarjeta no suma uno de más.
+Future<int?> setPostLike(String postId, bool like) async {
+  final j = like
+      ? await ApiClient.instance.post('/v1/posts/$postId/like', const {})
+      : await ApiClient.instance.delete('/v1/posts/$postId/like');
+  return (j['like_count'] as num?)?.toInt();
+}
 
 Future<CalendarResult> setMeetupGoing(String meetupId, bool going) async =>
     (await MeetupsApi.setAttendance(

@@ -213,7 +213,7 @@ void main() {
             likes: 0,
             comments: 0,
           ),
-          onLike: (_) async {},
+          onLike: (_) async => null,
         ),
       ),
     );
@@ -224,5 +224,40 @@ void main() {
     // Lo quito en el perfil y el inicio recarga: llega igual que antes.
     await tester.pumpWidget(app());
     expect(find.byIcon(Icons.two_wheeler_outlined), findsOneWidget);
+  });
+
+  testWidgets('A like already given on another phone does not count twice', (
+    tester,
+  ) async {
+    // En este móvil la lista es antigua: dice que no le he dado, pero el
+    // único «me gusta» que tiene ya es mío (lo di en otro móvil).
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(useGoogleFonts: false),
+        home: Scaffold(
+          body: PostCard(
+            // ignore: prefer_const_constructors
+            post: DemoPost(
+              id: 'p1',
+              author: 'Otro',
+              username: 'otro',
+              place: '',
+              ago: '1 h',
+              image: null,
+              text: 'Hola',
+              likes: 1,
+              comments: 0,
+            ),
+            onLike: (_) async => 1, // el servidor sigue teniendo 1
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1 me gusta'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.two_wheeler_outlined));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('1 me gusta'), findsOneWidget);
+    expect(find.text('2 me gusta'), findsNothing);
   });
 }

@@ -76,7 +76,7 @@ class PostsApi {
   static Future<void> Function(String id) delete = (id) =>
       ApiClient.instance.delete('/v1/posts/$id');
 
-  static Future<void> Function(String id, bool like) like = setPostLike;
+  static Future<int?> Function(String id, bool like) like = setPostLike;
 
   /// Publicaciones de un usuario (perfil).
   static Future<Paged<DemoPost>> Function(String userId, {String? cursor})

@@ -38,7 +38,10 @@ void main() {
               child: PostCard(
                 post: _post(),
                 onOpen: () => opened++,
-                onLike: (l) async => likes.add(l),
+                onLike: (l) async {
+                  likes.add(l);
+                  return null;
+                },
               ),
             ),
           ),

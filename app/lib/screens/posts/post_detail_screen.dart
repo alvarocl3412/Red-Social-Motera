@@ -36,6 +36,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   String? _error;
   bool _sending = false;
   late bool _liked = widget.initial?.likedByMe ?? false;
+  late int _likes = widget.initial?.likes ?? 0;
   int _i = 0;
   final _draft = TextEditingController();
 
@@ -79,6 +80,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       setState(() {
         _post = results[0] as DemoPost;
         _liked = _post!.likedByMe;
+        _likes = _post!.likes;
         _comments
           ..clear()
           ..addAll(page.items);
@@ -116,12 +118,22 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Future<void> _toggleLike() async {
     final like = !_liked;
-    setState(() => _liked = like);
+    final before = _likes;
+    setState(() {
+      _liked = like;
+      _likes = (before + (like ? 1 : -1)).clamp(0, 1 << 31);
+    });
     try {
-      await PostsApi.like(_id!, like);
+      // El servidor devuelve el total real: si ya lo había dado desde otro
+      // móvil, no se suma dos veces.
+      final real = await PostsApi.like(_id!, like);
+      if (real != null && mounted) setState(() => _likes = real);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _liked = !like);
+      setState(() {
+        _liked = !like;
+        _likes = before;
+      });
       showSnack(context, 'No se ha podido guardar el «me gusta».');
     }
   }
@@ -235,7 +247,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   );
           }
           final photoW = c.maxWidth - (side == 16 ? 0 : side * 2);
-          final likes = p.likes - (p.likedByMe ? 1 : 0) + (_liked ? 1 : 0);
+          final likes = _likes;
           return Column(
             children: [
               Expanded(
