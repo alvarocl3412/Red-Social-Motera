@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/media_route.dart';
+
 import '../data/api_client.dart';
 import '../theme/app_theme.dart';
 
@@ -707,13 +709,15 @@ class Avatar extends StatelessWidget {
     final bg = color ?? _palette[name.hashCode.abs() % _palette.length];
     final inner = ClipOval(
       child: image != null && image!.startsWith('http')
-          ? Image.network(
-              image!,
+          ? Image(
+              image: MediaImage.sized(
+                image!,
+                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              ),
               width: size,
               height: size,
               fit: BoxFit.cover,
-              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                  .round(),
               errorBuilder: (_, _, _) => SizedBox(
                 width: size,
                 height: size,

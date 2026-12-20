@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../data/media_route.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme/app_theme.dart';
@@ -63,12 +65,14 @@ class ChatBubble extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: photo!.startsWith('http')
-                  ? Image.network(
-                      photo!,
+                  ? Image(
+                      image: MediaImage.sized(
+                        photo!,
+                        cacheWidth: screenCacheWidth(context),
+                      ),
                       height: 150,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      cacheWidth: screenCacheWidth(context),
                       errorBuilder: (_, _, _) => const SizedBox(
                         height: 150,
                         child: Icon(Icons.broken_image_outlined),

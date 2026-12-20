@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../data/media_route.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/garage_service.dart';
@@ -232,10 +234,12 @@ class _EditBikeScreenState extends State<EditBikeScreen> {
                       else if (_b?.photoUrl == null)
                         Container(color: RColors.sheet)
                       else
-                        Image.network(
-                          _b!.photoUrl!,
+                        Image(
+                          image: MediaImage.sized(
+                            _b!.photoUrl!,
+                            cacheWidth: screenCacheWidth(context),
+                          ),
                           fit: BoxFit.cover,
-                          cacheWidth: screenCacheWidth(context),
                           errorBuilder: (_, _, _) =>
                               Container(color: RColors.sheet),
                         ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../data/media_route.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/media_actions.dart';
@@ -85,13 +87,15 @@ class _StoryScreenState extends State<StoryScreen>
     try {
       if (url == null) throw StateError('sin url');
       if (s.isVideo) {
-        final v = VideoPlayerController.networkUrl(Uri.parse(url));
+        final v = VideoPlayerController.networkUrl(
+          Uri.parse(await MediaRoute.resolve(url)),
+        );
         _video = v;
         await v.initialize();
         if (token != _token || !mounted) return;
         final overlay = s.overlayUrl;
         if (overlay != null) {
-          await precacheImage(NetworkImage(overlay), context);
+          await precacheImage(MediaImage(overlay), context);
           if (token != _token || !mounted) return;
         }
         final d = v.value.duration;
@@ -100,7 +104,7 @@ class _StoryScreenState extends State<StoryScreen>
             : Duration(seconds: s.durationS ?? storyMaxSeconds);
         await v.play();
       } else {
-        await precacheImage(NetworkImage(url), context);
+        await precacheImage(MediaImage(url), context);
         if (token != _token || !mounted) return;
         _bar.duration = const Duration(seconds: 6);
       }
@@ -299,7 +303,7 @@ class _StoryScreenState extends State<StoryScreen>
                 else if (s.isVideo && v != null)
                   _VideoStory(video: v, story: s)
                 else
-                  Image.network(s.mediaUrl!, fit: BoxFit.cover),
+                  Image(image: MediaImage(s.mediaUrl!), fit: BoxFit.cover),
                 const IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -512,8 +516,8 @@ class _VideoStory extends StatelessWidget {
         if (overlay != null)
           // Mismo encuadre que el vídeo (los dos son 9:16 y se recortan igual).
           IgnorePointer(
-            child: Image.network(
-              overlay,
+            child: Image(
+              image: MediaImage(overlay),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+
+import 'media_route.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'api_client.dart';
@@ -365,7 +367,10 @@ class MyRidesApi {
 Future<List<List<LatLng>>> _track(String url) async {
   final http.Response res;
   try {
-    res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
+    res = http.Response.bytes(
+      await MediaRoute.download(url, total: const Duration(seconds: 20)),
+      200,
+    );
   } catch (_) {
     throw const ApiException(0, 'NETWORK', 'No se pudo cargar el trazado.');
   }

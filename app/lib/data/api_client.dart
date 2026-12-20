@@ -32,7 +32,11 @@ class ApiClient {
   final http.Client _http;
 
   Future<Map<String, String>> _headers() async {
-    final headers = <String, String>{'Accept': 'application/json'};
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      // Sé pasarme a /media si R2 está bloqueado: mándame el enlace directo.
+      'X-Media-Direct': '1',
+    };
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       headers['Authorization'] =

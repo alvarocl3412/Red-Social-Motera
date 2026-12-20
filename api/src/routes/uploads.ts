@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi'
 import type { AppEnv } from '../env'
 import { ApiError, badRequest } from '../lib/errors'
 import { today, uuidv7 } from '../lib/ids'
-import { extFor, keyPrefix, presignUpload, UPLOAD_PURPOSES, UPLOAD_URL_TTL_S, verifyMediaLink, type UploadPurpose } from '../lib/media'
+import { extFor, keyPrefix, presignUpload, UPLOAD_PURPOSES, UPLOAD_URL_TTL_S, verifyMediaLink, verifyR2Link, type UploadPurpose } from '../lib/media'
 import { newRouter } from '../lib/router'
 import { reserveStorage } from '../lib/storage-cap'
 import { auth, body, errors, json } from '../schemas/common'
@@ -103,7 +103,11 @@ export function registerDevMedia(router: ReturnType<typeof newRouter>) {
 export function registerMediaProxy(router: ReturnType<typeof newRouter>) {
   router.on(['GET', 'HEAD'], '/media/*', async (c) => {
     const key = c.req.path.replace('/media/', '').split('/').map(decodeURIComponent).join('/')
-    if (!(await verifyMediaLink(c.env, key, c.req.query('e'), c.req.query('s')))) {
+    const q = c.req.query()
+    const ok = q['X-Amz-Signature']
+      ? await verifyR2Link(c.env, key, q)
+      : await verifyMediaLink(c.env, key, q.e, q.s)
+    if (!ok) {
       return c.json({ error: { code: 'MEDIA_LINK_INVALID', message: 'Enlace caducado o no válido.' } }, 403)
     }
     const req = c.req.raw
@@ -113,7 +117,7 @@ export function registerMediaProxy(router: ReturnType<typeof newRouter>) {
     obj.writeHttpMetadata(headers)
     headers.set('ETag', obj.httpEtag)
     headers.set('Accept-Ranges', 'bytes')
-    const left = Math.max(0, Number(c.req.query('e')) - Math.floor(Date.now() / 1000))
+    const left = q['X-Amz-Signature'] ? 600 : Math.max(0, Number(q.e) - Math.floor(Date.now() / 1000))
     headers.set('Cache-Control', `private, max-age=${left}`)
     headers.set('Content-Security-Policy', "default-src 'none'")
     if (!('body' in obj)) return new Response(null, { status: 304, headers })

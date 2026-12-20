@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/media_route.dart';
+
 import '../../data/achievements.dart';
 import '../../data/demo.dart';
 import '../../data/garage_service.dart';
@@ -471,10 +473,12 @@ class _BikeCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (bike.photoUrl != null)
-                    Image.network(
-                      bike.photoUrl!,
+                    Image(
+                      image: MediaImage.sized(
+                        bike.photoUrl!,
+                        cacheWidth: screenCacheWidth(context),
+                      ),
                       fit: BoxFit.cover,
-                      cacheWidth: screenCacheWidth(context),
                       errorBuilder: (_, _, _) =>
                           Container(color: RColors.sheet),
                     )

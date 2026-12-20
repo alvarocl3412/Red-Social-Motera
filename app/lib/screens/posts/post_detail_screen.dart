@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/media_route.dart';
+
 import '../../data/media_actions.dart';
 import '../../data/demo.dart';
 import '../../data/feed_service.dart';
@@ -423,10 +425,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   onPageChanged: (i) => setState(() => _i = i),
                   children: [
                     for (final url in p.photos)
-                      Image.network(
-                        url,
+                      Image(
+                        image: MediaImage.sized(
+                          url,
+                          cacheWidth: screenCacheWidth(context),
+                        ),
                         fit: BoxFit.cover,
-                        cacheWidth: screenCacheWidth(context),
                         errorBuilder: (_, _, _) => Container(
                           color: AppColors.surface,
                           alignment: Alignment.center,

@@ -113,11 +113,43 @@ export async function verifyMediaLink(env: Bindings, key: string, e: string | un
   return diff === 0
 }
 
-/** Enlace firmado de lectura (entre 1 y 2 horas). Las fotos nunca son públicas para siempre. */
-export async function mediaUrl(env: Bindings, origin: string, key: string | null | undefined): Promise<string | null> {
+/**
+ * Comprueba un enlace firmado de R2 que el móvil reenvía a /media porque R2 está
+ * bloqueado: se vuelve a firmar con la misma fecha y se compara la firma.
+ */
+export async function verifyR2Link(env: Bindings, key: string, query: Record<string, string>) {
+  if (!hasS3Credentials(env) || key.includes('..')) return false
+  const date = query['X-Amz-Date'] ?? ''
+  const expires = Number(query['X-Amz-Expires'])
+  const given = query['X-Amz-Signature'] ?? ''
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(date)
+  if (!m || !Number.isInteger(expires) || expires <= 0 || expires > 7 * 24 * 3600 || !given) return false
+  const start = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])
+  if (start + expires * 1000 < Date.now()) return false
+  const url = objectUrl(env, key)
+  url.searchParams.set('X-Amz-Expires', String(expires))
+  const signed = new URL((await client(env).sign(new Request(url, { method: 'GET' }), { aws: { signQuery: true, datetime: date } })).url)
+  const expected = signed.searchParams.get('X-Amz-Signature') ?? ''
+  if (expected.length !== given.length) return false
+  let diff = 0
+  for (let i = 0; i < given.length; i++) diff |= expected.charCodeAt(i) ^ given.charCodeAt(i)
+  return diff === 0
+}
+
+/**
+ * Enlace firmado de lectura (entre 1 y 2 horas). Las fotos nunca son públicas para siempre.
+ * [direct]: la app sabe pasarse a /media si R2 está bloqueado, así que recibe el enlace
+ * de R2 (no gasta peticiones del Worker). Las apps antiguas reciben siempre el de /media.
+ */
+export async function mediaUrl(
+  env: Bindings,
+  origin: string,
+  key: string | null | undefined,
+  direct = false,
+): Promise<string | null> {
   if (!key) return null
   if (!hasS3Credentials(env)) return `${origin}/dev-media/${key}`
-  if (env.MEDIA_DIRECT_R2 !== 'true') {
+  if (!direct && env.MEDIA_DIRECT_R2 !== 'true') {
     const start = Math.floor(Date.now() / 1000 / READ_URL_WINDOW_S) * READ_URL_WINDOW_S
     const exp = start + READ_URL_WINDOW_S + READ_URL_TTL_S
     const path = key.split('/').map(encodeURIComponent).join('/')

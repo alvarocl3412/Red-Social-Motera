@@ -6,7 +6,9 @@ import type { Row } from './types'
 type C = Context<AppEnv>
 const origin = (c: C) => new URL(c.req.url).origin
 
-export const url = (c: C, key: string | null | undefined) => mediaUrl(c.env, origin(c), key)
+/** La app nueva manda X-Media-Direct: 1 (sabe usar /media si R2 está bloqueado). */
+export const url = (c: C, key: string | null | undefined) =>
+  mediaUrl(c.env, origin(c), key, c.req.header('X-Media-Direct') === '1')
 
 /** Datos mínimos de un usuario para listas (nunca fecha de nacimiento ni uid de Firebase) */
 export async function userSummary(c: C, u: Row | null | undefined) {

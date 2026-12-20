@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/media_route.dart';
+
 import '../../data/demo.dart';
 import '../../data/posts_service.dart';
 import '../../data/share_links.dart';
@@ -58,11 +60,10 @@ class _SharedPostPreviewState extends State<SharedPostPreview> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (p?.image != null && p!.image!.startsWith('http'))
-                    Image.network(
-                      p.image!,
+                    Image(
+                      image: MediaImage.sized(p.image!, cacheWidth: 500),
                       height: 160,
                       fit: BoxFit.cover,
-                      cacheWidth: 500,
                       errorBuilder: (_, _, _) => const SizedBox(height: 0),
                     ),
                   Padding(

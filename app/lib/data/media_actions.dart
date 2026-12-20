@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
+
+import 'media_route.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -30,13 +32,21 @@ Future<List<File>> _download(List<MediaItem> items) async {
   final files = <File>[];
   for (var i = 0; i < items.length; i++) {
     final it = items[i];
-    final res = await http
-        .get(Uri.parse(it.url))
-        .timeout(const Duration(seconds: 90));
-    if (res.statusCode != 200) {
+    final http.Response res;
+    try {
+      final bytes = await MediaRoute.download(
+        it.url,
+        total: const Duration(seconds: 90),
+      );
+      res = http.Response.bytes(bytes, 200);
+    } catch (_) {
       throw const MediaActionException('No se ha podido descargar.');
     }
-    final type = res.headers['content-type'] ?? '';
+    final type = it.url.contains('.png')
+        ? 'image/png'
+        : it.url.contains('.webp')
+        ? 'image/webp'
+        : '';
     final ext = it.isVideo
         ? 'mp4'
         : type.contains('png')

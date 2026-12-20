@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/media_route.dart';
+
 import '../data/demo.dart';
 import '../theme/app_theme.dart';
 import 'send_post_sheet.dart';
@@ -82,7 +84,7 @@ class _PostCardState extends State<PostCard>
     final image = widget.post.image;
     if (image == null) return;
     final provider = image.startsWith('http')
-        ? NetworkImage(image) as ImageProvider
+        ? MediaImage(image) as ImageProvider
         : AssetImage(image);
     _stream = provider.resolve(createLocalImageConfiguration(context));
     _listener = ImageStreamListener((info, _) {
@@ -186,10 +188,12 @@ class _PostCardState extends State<PostCard>
     if (image.startsWith('http')) {
       // Se decodifica al tamaño de la pantalla, no al de la foto original.
       final mq = MediaQuery.of(context);
-      return Image.network(
-        image,
+      return Image(
+        image: MediaImage.sized(
+          image,
+          cacheWidth: (mq.size.width * mq.devicePixelRatio).round(),
+        ),
         fit: BoxFit.cover,
-        cacheWidth: (mq.size.width * mq.devicePixelRatio).round(),
         errorBuilder: (_, _, _) => placeholder(),
         loadingBuilder: (_, child, progress) =>
             progress == null ? child : placeholder(),
