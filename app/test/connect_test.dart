@@ -28,7 +28,14 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
   await tester.pumpAndSettle();
 }
 
-DemoMeetup _meetup({String? response, String organizer = 'otro'}) => DemoMeetup(
+DemoMeetup _meetup({
+  String? response,
+  String organizer = 'otro',
+  double? lat,
+  double? lng,
+}) => DemoMeetup(
+  lat: lat,
+  lng: lng,
   id: 'm1',
   title: 'Ruta por la costa',
   day: 12,
@@ -69,6 +76,63 @@ void main() {
     await tester.tap(find.text('100 km'));
     await tester.pumpAndSettle();
     expect(sentRadius, 100);
+  });
+
+  testWidgets('Meetups map: one pin per meetup, tap shows its card', (
+    tester,
+  ) async {
+    double? sentRadius;
+    String? joined;
+    MeetupsScreen.location = () async =>
+        const LocationResult.ok(LatLng(43.35, -4.05));
+    MeetupsApi.search = ({near, radiusKm = 50, text, clubId, cursor}) async {
+      sentRadius = radiusKm;
+      return Paged([
+        _meetup(lat: 43.46, lng: -3.80),
+        DemoMeetup(
+          id: 'm2',
+          title: 'Sin punto en el mapa',
+          day: 14,
+          month: 'dic',
+          when: 'Dom 10:00',
+          place: 'Plaza',
+          city: 'Suances',
+          km: 0,
+          going: 1,
+        ),
+      ], null);
+    };
+    MeetupsApi.respond = (id, response) async {
+      joined = response;
+      return _meetup(response: response);
+    };
+    await _pump(tester, const Scaffold(body: MeetupsScreen()));
+    await tester.tap(find.byTooltip('Ver en mapa'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 quedada a menos de 50 km'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pin-m1')), findsOneWidget);
+    expect(find.text('Ver quedada ›'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('pin-m1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver quedada ›'), findsOneWidget);
+    expect(find.text('Santander, Cantabria · a 4 km'), findsOneWidget);
+
+    await tester.tap(find.text('Apuntarme'));
+    await tester.pumpAndSettle();
+    expect(joined, 'going');
+    expect(find.text('✓ Apuntado'), findsOneWidget);
+
+    await tester.tap(find.text('100 km'));
+    await tester.pumpAndSettle();
+    expect(sentRadius, 100);
+
+    // Volver a la lista.
+    await tester.tap(find.byTooltip('Ver en lista'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver quedada ›'), findsNothing);
+    expect(find.textContaining('Sin punto en el mapa'), findsOneWidget);
   });
 
   testWidgets('Meetup detail: join and see the new state', (tester) async {

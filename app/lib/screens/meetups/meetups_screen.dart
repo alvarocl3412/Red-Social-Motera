@@ -20,6 +20,7 @@ import '../routes/routes_screen.dart' show SegmentedTabs;
 import 'attendees_screen.dart';
 import 'create_meetup_screen.dart';
 import 'meetup_detail_screen.dart';
+import 'meetups_map_view.dart';
 
 /// 4 · Quedadas: Todas (por distancia) / Me apunté / Clubes.
 class MeetupsScreen extends StatefulWidget {
@@ -155,6 +156,11 @@ class _AllTabState extends State<_AllTab> {
   String _text = '';
   Timer? _debounce;
   LocationResult? _loc;
+  final _search = TextEditingController();
+
+  /// Lista o mapa. Se recuerda mientras la app esté abierta.
+  static bool _lastMap = false;
+  bool _map = _lastMap;
 
   @override
   void initState() {
@@ -165,6 +171,7 @@ class _AllTabState extends State<_AllTab> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -178,9 +185,61 @@ class _AllTabState extends State<_AllTab> {
     final loc = _loc;
     if (loc == null) return const StatusView.loading();
     final near = loc.position;
+    final search = Padding(
+      padding: EdgeInsets.fromLTRB(widget.side, 2, widget.side, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _search,
+              onChanged: (v) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 450), () {
+                  if (mounted) setState(() => _text = v.trim());
+                });
+              },
+              decoration: rInput(
+                context,
+                'Buscar quedadas por nombre',
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _ViewToggle(
+            map: _map,
+            onChanged: (map) => setState(() => _map = _lastMap = map),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        search,
+        Expanded(
+          child: _map
+              ? MeetupsMapView(
+                  near: near,
+                  radiusKm: _radius,
+                  radii: _radii,
+                  text: _text,
+                  onRadius: (r) => setState(() => _radius = r),
+                )
+              : _list(context, loc),
+        ),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context, LocationResult loc) {
+    final near = loc.position;
     return PagedList<DemoMeetup>(
       key: ValueKey('all-$_radius-$_text-${near?.lat}'),
-      padding: EdgeInsets.fromLTRB(widget.side, 2, widget.side, 24),
+      padding: EdgeInsets.fromLTRB(widget.side, 0, widget.side, 24),
       load: (cursor) => MeetupsApi.search(
         near: near,
         radiusKm: _radius,
@@ -188,20 +247,6 @@ class _AllTabState extends State<_AllTab> {
         cursor: cursor,
       ),
       header: [
-        TextField(
-          onChanged: (v) {
-            _debounce?.cancel();
-            _debounce = Timer(const Duration(milliseconds: 450), () {
-              if (mounted) setState(() => _text = v.trim());
-            });
-          },
-          decoration: rInput(
-            context,
-            'Buscar quedadas por nombre',
-            prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
-          ),
-        ),
-        const SizedBox(height: 10),
         if (near != null) ...[
           Wrap(
             spacing: 8,
@@ -268,6 +313,64 @@ class _AllTabState extends State<_AllTab> {
         text: '¡Crea tú la primera y avisa a tus amigos!',
         action: 'Crear quedada',
         onAction: () => push(context, const CreateMeetupScreen()),
+      ),
+    );
+  }
+}
+
+/// Selector Lista / Mapa junto al buscador.
+class _ViewToggle extends StatelessWidget {
+  const _ViewToggle({required this.map, required this.onChanged});
+
+  final bool map;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(bool isMap, IconData icon, String tip) {
+      final on = map == isMap;
+      return Tooltip(
+        message: tip,
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: tip,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: () => onChanged(isMap),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 46,
+              decoration: BoxDecoration(
+                color: on ? AppColors.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 22,
+                color: on ? Colors.white : AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(false, Icons.view_list_rounded, 'Ver en lista'),
+          option(true, Icons.map_outlined, 'Ver en mapa'),
+        ],
       ),
     );
   }
