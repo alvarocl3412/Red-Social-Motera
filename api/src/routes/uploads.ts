@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi'
 import type { AppEnv } from '../env'
 import { ApiError, badRequest } from '../lib/errors'
 import { today, uuidv7 } from '../lib/ids'
-import { extFor, keyPrefix, presignUpload, UPLOAD_PURPOSES, UPLOAD_URL_TTL_S, type UploadPurpose } from '../lib/media'
+import { extFor, keyPrefix, presignUpload, UPLOAD_PURPOSES, UPLOAD_URL_TTL_S, verifyMediaLink, type UploadPurpose } from '../lib/media'
 import { newRouter } from '../lib/router'
 import { reserveStorage } from '../lib/storage-cap'
 import { auth, body, errors, json } from '../schemas/common'
@@ -98,4 +98,36 @@ export function registerDevMedia(router: ReturnType<typeof newRouter>) {
     return new Response(obj.body, { headers: { 'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream' } })
   })
 }
+
+/** Fotos y vídeos servidos por la API (enlace firmado de mediaUrl). Fuera de /v1: sin token. */
+export function registerMediaProxy(router: ReturnType<typeof newRouter>) {
+  router.on(['GET', 'HEAD'], '/media/*', async (c) => {
+    const key = c.req.path.replace('/media/', '').split('/').map(decodeURIComponent).join('/')
+    if (!(await verifyMediaLink(c.env, key, c.req.query('e'), c.req.query('s')))) {
+      return c.json({ error: { code: 'MEDIA_LINK_INVALID', message: 'Enlace caducado o no válido.' } }, 403)
+    }
+    const req = c.req.raw
+    const obj = await c.env.MEDIA.get(key, { range: req.headers, onlyIf: req.headers })
+    if (!obj) return c.json({ error: { code: 'NOT_FOUND', message: 'No existe.' } }, 404)
+    const headers = new Headers()
+    obj.writeHttpMetadata(headers)
+    headers.set('ETag', obj.httpEtag)
+    headers.set('Accept-Ranges', 'bytes')
+    const left = Math.max(0, Number(c.req.query('e')) - Math.floor(Date.now() / 1000))
+    headers.set('Cache-Control', `private, max-age=${left}`)
+    headers.set('Content-Security-Policy', "default-src 'none'")
+    if (!('body' in obj)) return new Response(null, { status: 304, headers })
+    const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined
+    if (r && req.headers.has('Range')) {
+      const offset = r.suffix != null ? obj.size - r.suffix : (r.offset ?? 0)
+      const length = r.suffix ?? r.length ?? obj.size - offset
+      headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${obj.size}`)
+      headers.set('Content-Length', String(length))
+      return new Response(c.req.method === 'HEAD' ? null : obj.body, { status: 206, headers })
+    }
+    headers.set('Content-Length', String(obj.size))
+    return new Response(c.req.method === 'HEAD' ? null : obj.body, { status: 200, headers })
+  })
+}
+
 export type { AppEnv }

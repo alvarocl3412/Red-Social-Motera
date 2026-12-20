@@ -75,10 +75,54 @@ export async function presignUpload(env: Bindings, origin: string, key: string, 
   return { url: signed.url, method: 'PUT' as const, headers: { 'Content-Type': contentType } }
 }
 
+// ---------- Fotos servidas por la propia API ----------
+// Algunas operadoras españolas bloquean IPs de Cloudflare (r2.cloudflarestorage.com)
+// durante el fútbol. Por eso el móvil pide las fotos a la API (/media/...), que las
+// lee de R2 por dentro. El enlace va firmado con HMAC y caduca como el de R2.
+
+const enc = new TextEncoder()
+
+function b64url(bytes: ArrayBuffer) {
+  let s = ''
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b)
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function hmacKey(secret: string) {
+  return crypto.subtle.importKey('raw', enc.encode(`media:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+}
+
+async function mediaSignature(secret: string, key: string, exp: number) {
+  return b64url(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(`${key}\n${exp}`)))
+}
+
+/** Clave usada para firmar los enlaces /media (la secreta de R2: ya existe en producción). */
+function mediaSecret(env: Bindings) {
+  return env.R2_SECRET_ACCESS_KEY ?? null
+}
+
+/** Comprueba el enlace /media/<key>?e=&s=. Devuelve la clave de R2 si vale. */
+export async function verifyMediaLink(env: Bindings, key: string, e: string | undefined, s: string | undefined) {
+  const secret = mediaSecret(env)
+  const exp = Number(e)
+  if (!secret || !s || !Number.isInteger(exp) || exp * 1000 < Date.now() || key.includes('..')) return false
+  const expected = await mediaSignature(secret, key, exp)
+  if (expected.length !== s.length) return false
+  let diff = 0
+  for (let i = 0; i < s.length; i++) diff |= expected.charCodeAt(i) ^ s.charCodeAt(i)
+  return diff === 0
+}
+
 /** Enlace firmado de lectura (entre 1 y 2 horas). Las fotos nunca son públicas para siempre. */
 export async function mediaUrl(env: Bindings, origin: string, key: string | null | undefined): Promise<string | null> {
   if (!key) return null
   if (!hasS3Credentials(env)) return `${origin}/dev-media/${key}`
+  if (env.MEDIA_DIRECT_R2 !== 'true') {
+    const start = Math.floor(Date.now() / 1000 / READ_URL_WINDOW_S) * READ_URL_WINDOW_S
+    const exp = start + READ_URL_WINDOW_S + READ_URL_TTL_S
+    const path = key.split('/').map(encodeURIComponent).join('/')
+    return `${origin}/media/${path}?e=${exp}&s=${await mediaSignature(mediaSecret(env)!, key, exp)}`
+  }
   const url = objectUrl(env, key)
   url.searchParams.set('X-Amz-Expires', String(READ_URL_TTL_S + READ_URL_WINDOW_S))
   const signed = await client(env).sign(new Request(url, { method: 'GET' }), {

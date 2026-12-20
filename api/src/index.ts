@@ -19,7 +19,7 @@ import rides from './routes/rides'
 import live from './routes/live'
 import share from './routes/share'
 import stories from './routes/stories'
-import uploads, { registerDevMedia } from './routes/uploads'
+import uploads, { registerDevMedia, registerMediaProxy } from './routes/uploads'
 import users from './routes/users'
 
 const app = newRouter()
@@ -46,6 +46,8 @@ for (const router of [account, users, garage, uploads, posts, motoRoutes, meetup
   app.route('/', router)
 }
 registerDevMedia(app)
+// Fotos a través de la API (fuera de /v1: el enlace ya va firmado)
+registerMediaProxy(app)
 // Ubicación en directo (WebSocket) de las quedadas
 app.route('/', live)
 // Enlaces para compartir (fuera de /v1: sin token ni App Check)
